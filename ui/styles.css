@@ -17,7 +17,7 @@ h1 { font-size: 36px; line-height: 1.16; letter-spacing: -.02em; } h1 span { dis
 
 /* ---- the replay: what happens now, the district, the log and the timeline ---- */
 .console { display: grid; grid-template: "strip strip" auto "map log" 452px "time time" auto / minmax(0, 1fr) 512px; margin-inline: var(--side); padding: 0 !important; border: 1px solid var(--edge); border-radius: 12px; background: var(--panel); box-shadow: 0 30px 70px -40px #000; overflow: clip; scroll-margin-top: 76px !important; }
-.console:has(.timed) { grid-template-columns: minmax(0, 1fr) 568px; }
+.console:has(.timed) { grid-template-columns: minmax(0, 1fr) 584px; }
 .strip { grid-area: strip; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px 26px; min-height: 100px; padding: 13px 20px; background: linear-gradient(180deg, #274239, #213930); border-bottom: 1px solid var(--edge); transition: background-color .25s; }
 .day { padding-right: 26px; border-right: 1px solid var(--edge); font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; } .day b { display: inline-block; min-width: 1.3em; font-size: 40px; line-height: 1; font-weight: 650; text-align: center; letter-spacing: -.02em; }
 .words h2 { font-size: 23px; line-height: 1.25; } .words p { margin-top: 3px; line-height: 1.4; max-width: 92ch; }

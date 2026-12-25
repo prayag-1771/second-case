@@ -30,7 +30,7 @@ There are five datapacks: one per hospital and one for the district.
 | Watcher | closed | closed | reads, writes |
 | Auditor | closed | closed | reads |
 
-An agent reaches the memory only through its desk (`second_case/access.py`). The desk refuses a datapack or a kind of use that is not on the agent's list, and records the attempt. You can try it on the board under "Five agents, and what each can open".
+An agent reaches the memory only through its desk (`second_case/access.py`). The desk refuses a datapack or a kind of use that is not on the agent's list, and records the attempt. You can try it on the front page under "What is shared, and who can open it". The refused attempt then stands in the list of calls beside the district.
 
 In this demo all five datapacks belong to one Meko account, so the desk in our code is what keeps the agents apart. In real use each hospital would hold its own account and its own key.
 
@@ -64,6 +64,8 @@ Then it asks the shared guide what helps (`knowledgebase_search`) and shows the 
 > **One case is enough: doctors have already confirmed Zukovin. A doctor must check now.**
 
 If the doctor had turned the alarm down, the lesson would say so, and the watcher would wait for a third hospital.
+
+**If a signal is changed on the way.** Each hospital signs its signals with its own key. The watcher checks every seal and ignores a signal that does not fit, and writes that into the trail. "Change the medicine on the way" on the front page tries it on the real signal of day 4.
 
 **Afterwards.** The auditor reads every step back with `conversation_get`: what was asked, what was searched, what counted, what was left out and why.
 

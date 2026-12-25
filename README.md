@@ -4,11 +4,11 @@
 
 **Try it: [second-case.vercel.app](https://second-case.vercel.app)**
 
-In September 2025, a contaminated cough syrup in Chhindwara, India gave children kidney failure. It was about a month before the syrup was stopped. One sick child looks like bad luck. The pattern only shows when a few cases are seen together, and the children may be at different hospitals.
+In September 2025, a contaminated cough syrup gave children in Chhindwara, India, kidney failure. They were taken to several hospitals, and about a month passed between the first death and the ban on its sale ([Newslaundry](https://www.newslaundry.com/2025/10/07/4-ml-of-poison-four-times-a-day-inside-the-coldrif-tragedy-that-took-17-children-2), [All India Radio](https://newsonair.gov.in/madhya-pradesh-bans-coldrif-cough-syrup-following-childrens-deaths-from-kidney-failure/)). One sick child looks like bad luck. The pattern only shows when a few cases are seen together, and the children may be at different hospitals.
 
 Second Case gives each hospital a team of agents that share one governed memory. Patient notes stay inside the hospital. Only an anonymous signal goes out: the sign, the medicine, the batch and the day. When a second similar case appears at another hospital, a doctor is called.
 
-![The case board on day 8: two matching cases at two hospitals, joined by a red thread, and a doctor is called](docs/board.webp)
+![Day 8 of the replay: a model of the district, where red lines join two hospitals through the shared memory, next to the live list of calls the agents made to Meko](docs/replay.webp)
 
 In the replay, a doctor is called on day 8, at the second sick child. Each hospital alone notices nothing in 24 days.
 
@@ -16,7 +16,13 @@ In the replay, a doctor is called on day 8, at the second sick child. Each hospi
 
 ## The two pages
 
-**The board** (`/`) plays 24 days in a small invented district, so you can watch the agents work.
+**The replay** (`/`) plays 24 days in a small invented district, so you can watch the agents work. It shows:
+
+- A live 3D model of the district. Notes stay in their hospital, signals travel to the shared memory, and matching cases turn red.
+- Every call the agents make to the shared memory, with the agent, the datapack and, on a real server, the time it took.
+- A timeline that compares hospitals that share signals with each hospital alone.
+- The reasons behind each alarm, as the auditor reads them back from the shared memory.
+- Two things to try: open a datapack that is closed to an agent, and change a signal on its way. The server refuses the first, and the broken seal gives the second away.
 
 **The desk** (`/desk/`) is the page for daily work. You choose where you sit.
 
@@ -57,6 +63,8 @@ A language model reads the notes. Plain code decides when to call a doctor, and 
 | Postgres | Exact counts of signals, and which shops were sent the batch |
 | Token tracking | The tokens each note took to read (Meko cloud only) |
 
+![Five datapacks, what each agent may open, and what the calls are for. The watcher tried to open a hospital's notes and was refused](docs/memory.webp)
+
 How the watcher uses the shared memory, measured on a real Meko server holding 300 signals (`python eval/search_quality.py`):
 
 | | Result |
@@ -76,7 +84,7 @@ pip install -r requirements.txt
 python -m second_case.app
 ```
 
-Open http://127.0.0.1:8200/ for the board, where the replay starts by itself, or http://127.0.0.1:8200/desk/ to use the desk. "Fill in 8 days" on the desk brings you straight to the first alarm. Every visitor gets their own district, shared by both pages. With no settings, it runs on a small stand-in for Meko that follows the same rules, so you can try it at once.
+Open http://127.0.0.1:8200/ for the replay, which starts by itself, or http://127.0.0.1:8200/desk/ to use the desk. "Fill in 8 days" on the desk brings you straight to the first alarm. Every visitor gets their own district, shared by both pages. With no settings, it runs on a small stand-in for Meko that follows the same rules, so you can try it at once.
 
 The public copy keeps its pages on Vercel (`ui/vercel.json`) and its server on Render's free plan. That server is too small for Meko, so the public copy uses the stand-in. It also sleeps when nobody visits, so the first visit after a quiet time can wait up to a minute.
 
@@ -93,9 +101,9 @@ The public copy keeps its pages on Vercel (`ui/vercel.json`) and its server on R
 python -m pytest tests
 ```
 
-21 tests. One plays the whole story on a real Meko server, and is skipped if none is set.
+22 tests. One plays the whole story on a real Meko server, and is skipped if none is set.
 
-**To change the page.** Its source is in `ui/` and the built page is in `web/`, so you need Node 22 only for this: `npm install`, then `npm run build`. It uses GSAP for movement and three.js for the bottle. Without a graphics card the bottle is a drawing, and with reduced motion switched on nothing moves.
+**To change the page.** Its source is in `ui/` and the built page is in `web/`, so you need Node 22 only for this: `npm install`, then `npm run build`. The district is drawn with three.js. If the browser cannot draw it, the timeline takes its place, and with reduced motion switched on nothing moves.
 
 ## What the tests show
 
@@ -117,6 +125,8 @@ Sharing calls early and pays for it with about four false calls a year, and a do
 
 The rates in the simulation are assumptions, listed in `research/second_case.py`. Batch numbers, which the app also compares, are left out. `python research/rules.py` repeats it in about ten seconds.
 
+![The same results on the page: with sharing, half of the districts had called a doctor by the 4th patient, and without it by the 8th](docs/evidence.webp)
+
 **Reading notes.** 14 fresh notes written after the rules, read by a small free model (Gemma, on a laptop):
 
 | | Signs read correctly | Emergencies missed | False signs |
@@ -133,7 +143,7 @@ A false sign at one hospital does not call a doctor by itself. Run it with `pyth
 - When the doctor corrects a reading, the correction is written into the hospital's own trail.
 - A signal is built from fixed fields, so no text from a note can slip into it.
 - Each hospital signs its signals. A signal with the wrong seal is ignored and shown in the trail.
-- An agent that tries to open a datapack outside its list is refused, and the attempt is recorded.
+- An agent that tries to open a datapack outside its list is refused, and the attempt stands in the log on the front page.
 
 ## Limits
 
@@ -144,4 +154,4 @@ A false sign at one hospital does not call a doctor by itself. Run it with `pyth
 
 ## License
 
-MIT for our code. The built page also contains three.js (MIT), GSAP ([its own free license](https://gsap.com/standard-license)) and the fonts Archivo, Kalam and Courier Prime (SIL Open Font License, texts in `web/fonts/`).
+MIT for our code. The built page also contains three.js (MIT) and the fonts Public Sans, Source Code Pro and Noto Sans Devanagari (SIL Open Font License, texts in `web/fonts/`).
