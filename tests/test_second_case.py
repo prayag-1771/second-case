@@ -295,3 +295,27 @@ def test_cloud_client_speaks_mcp():
     with pytest.raises(MekoError, match="limit"):
         cloud.call("memory_search", query="x")
     assert seen[0][1] is None and seen[-1][1] == "s1" and seen[0][2] == "Bearer mko_tkn_test"
+
+
+def test_the_page_can_show_the_log_the_seal_and_a_refusal():
+    from fastapi.testclient import TestClient
+
+    from second_case.app import create_app
+
+    web = TestClient(create_app())
+    web.get("/api/state")
+    for _ in range(5):
+        seen = web.post("/api/next", json={}).json()
+    first = next(c for c in seen["cases"] if c["hospital"] == "civil")
+    assert len(first["seal"]) == 64 and first["kept"].startswith("Day 4: a patient under 5 with almost no urine") and not first["note"]
+    calls = seen["calls"]
+    assert calls["last"][0]["n"] == calls["total"] and calls["last"][0]["day"] == 4 and calls["refused"] == 0
+    assert sum(n for packs in calls["by"].values() for n in packs.values()) == calls["total"]
+    assert set(calls["by"]["watcher"]) == {"district-signals"}
+    # A signal that was changed on the way no longer fits its seal.
+    checked = web.get(f"/api/cases/{first['id']}/seal").json()
+    assert checked["asSent"] is True and checked["changed"] is False and checked["changedTo"] != first["medicine"]
+    # An attempt that is refused never reaches the memory, but it stands in the log.
+    assert web.post("/api/access/try", json={"agent": "watcher", "pack": "hospital-civil"}).json()["refused"]
+    after = web.get("/api/state").json()["calls"]
+    assert (after["refused"], after["total"]) == (1, calls["total"]) and after["last"][0]["refused"] and after["last"][0]["tool"] == "memory_search"

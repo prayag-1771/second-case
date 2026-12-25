@@ -29,6 +29,7 @@ DATA = json.loads((ROOT / "data/district.json").read_text(encoding="utf-8"))
 DOCTOR = "district"
 MOST_NOTES = 120  # in one replay
 MOST_READS = 240  # notes read before saving, in one replay
+LINES = 24  # of the log of calls to the shared memory, newest first
 
 
 class Desk:
@@ -108,6 +109,7 @@ def state(desk: Desk, viewer: str) -> dict:
             "sign": SIGNS[c.facts.sign]["name"] if c.facts.sign else "", "medicine": c.facts.medicine if mine or c.signal else "",
             "batch": c.facts.batch if mine or c.signal else "", "age": c.facts.age_band,
             "note": c.note if mine else "", "question": c.question if mine else "", "readBy": c.facts.read_by if mine else "",
+            "version": c.signal.version if c.signal else 0, "seal": c.signal.seal if c.signal else "", "kept": c.signal.sentence() if c.signal else "",
         })
     # Ordinary visits are counted, not described.
     visits = [{"hospital": c.hospital, "day": c.day} for c in d.cases.values() if not c.signal]
@@ -116,8 +118,12 @@ def state(desk: Desk, viewer: str) -> dict:
         "cases": [s.case for s in a.cases], "hospitals": len({s.hospital for s in a.cases}), "decidedBy": a.decided_by, "why": a.why,
         "letter": a.letter if viewer == DOCTOR else "", "guide": a.guide, "shops": a.shops if viewer == DOCTOR else [],
     } for a in d.alarms.values()]
-    log = d.packs.log
-    calls = {"total": len(log), "tools": dict(Counter(c["tool"] for c in log).most_common()), "last": log[-16:]}
+    log, made = d.packs.log, [c for c in d.packs.log if not c.get("refused")]
+    by: dict[str, Counter] = {}
+    for c in made:
+        by.setdefault(c["agent"], Counter())[c["pack"]] += 1
+    calls = {"total": len(made), "refused": len(log) - len(made), "tools": dict(Counter(c["tool"] for c in made).most_common()), "by": by,
+             "last": [{"n": len(log) - i, **c} for i, c in enumerate(reversed(log[-LINES:]))]}
     upcoming = DATA["notes"][desk.next]["day"] if desk.next < len(DATA["notes"]) else None
     return {
         "day": desk.day, "lastDay": DATA["last_day"], "nextDay": upcoming, "hospitals": d.hospitals, "viewer": viewer, "cases": cases,
@@ -255,6 +261,15 @@ def create_app() -> FastAPI:
             raise HTTPException(403, "Only the patient's own hospital can answer")
         desk.district.answer(case_id, body.text)
         return state(desk, viewer_name)
+
+    @app.get("/api/cases/{case_id}/seal")
+    def seal(desk: MyDesk, case_id: str):
+        """Change the medicine of a real signal and check its seal, before and after."""
+        case = desk.district.cases.get(case_id)
+        if case is None or case.signal is None:
+            raise HTTPException(404, "No such signal")
+        other = next(m for m in MEDICINES if m != case.signal.medicine)
+        return {"asSent": case.signal.genuine(desk.district.keys[case.hospital]), "changedTo": other, "changed": desk.district.changed_on_the_way(case_id, other)}
 
     @app.get("/api/cases/{case_id}/hint")
     def hint(desk: MyDesk, case_id: str):

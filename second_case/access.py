@@ -41,13 +41,18 @@ class Packs:
         self.session = ""  # added to conversation names, to keep one replay apart from another
         self.desks: dict[tuple, str] = {}  # each agent's standing conversation in a datapack
         self.log: list[dict] = []  # every call an agent made to the shared memory, for the page
+        self.day = 0  # the day of the replay, so each call can say when it was made
 
     def run(self, agent: str, pack: str, tool: str, work):
-        """Do one call and note who made it, on which datapack, and how long it took."""
+        """Do one call and note who made it, on which datapack, on which day, and how long it took."""
         started = time.perf_counter()
         answer = work()
-        self.log.append({"agent": agent, "pack": pack, "tool": tool, "ms": round((time.perf_counter() - started) * 1000)})
+        self.log.append({"agent": agent, "pack": pack, "tool": tool, "day": self.day, "ms": round((time.perf_counter() - started) * 1000)})
         return answer
+
+    def refused(self, agent: str, pack: str, tool: str) -> None:
+        """An attempt that never reached the memory. It stands in the same log as the calls that did."""
+        self.log.append({"agent": agent, "pack": pack, "tool": tool, "day": self.day, "refused": True})
 
     def id(self, name: str) -> str:
         if name not in self.ids:
@@ -78,8 +83,7 @@ class Desk:
     def call(self, tool: str, pack: str, **args) -> dict:
         use = "write" if any(w in tool for w in WRITES) else "read"
         if not self.may(pack, use):
-            self.refusals.append({"agent": self.agent, "pack": pack, "tool": tool})
-            raise NotAllowed(f"{self.agent} may not {use} {pack}")
+            self._refuse(pack, use, tool)
         if isinstance(args.get("metadata"), dict):
             args["metadata"] = json.dumps(args["metadata"], ensure_ascii=False)
         # Meko lets only a conversation's own agent open it, so a reader names the owner.
@@ -89,10 +93,14 @@ class Desk:
         packs = self.packs
         return packs.run(self.agent, pack, tool, lambda: packs.meko.call(tool, datapack_id=packs.id(pack), agent_id=owner, **args))
 
+    def _refuse(self, pack: str, use: str, tool: str) -> None:
+        self.refusals.append({"agent": self.agent, "pack": pack, "tool": tool})
+        self.packs.refused(self.agent, pack, tool)
+        raise NotAllowed(f"{self.agent} may not {use} {pack}")
+
     def upload(self, pack: str, filename: str, content: bytes) -> str:
         if not self.may(pack, "write"):
-            self.refusals.append({"agent": self.agent, "pack": pack, "tool": "upload"})
-            raise NotAllowed(f"{self.agent} may not write {pack}")
+            self._refuse(pack, "write", "file_upload")
         packs, thread = self.packs, self._standing(pack)
         return packs.run(self.agent, pack, "file_upload", lambda: packs.meko.upload(filename, content, packs.id(pack), thread, self.agent))
 

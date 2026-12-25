@@ -130,6 +130,7 @@ class District:
             seen = "" if checked is None else f" The doctor corrected: {', '.join(changed)}." if changed else " The doctor checked it."
             case = Case(secrets.token_hex(4).upper(), hospital, day, clean, facts)
             self.cases[case.id] = case
+            self.packs.day = max(self.packs.day, day)
             pack = notes_of(hospital)
             reader = self.desk("note_reader", hospital)
             case.thread = reader.thread(pack, f"case-{case.id}", f"Case {case.id}")
@@ -320,6 +321,11 @@ This is an early warning, not proof. {a.decided_by} checked the cases before thi
     def trail(self, thread: str) -> list[dict]:
         """The auditor reads the decision trail back from the shared memory."""
         return self.desk("auditor").call("conversation_get", DISTRICT, conversation_id=thread, include_messages=True, owner="watcher")["messages"]
+
+    def changed_on_the_way(self, case_id: str, medicine: str) -> bool:
+        """Show what the seal is for: change one field of a real signal and check it again."""
+        signal = self.cases[case_id].signal
+        return replace(signal, medicine=medicine).genuine(self.keys[signal.hospital])
 
     def try_to_open(self, agent: str, pack: str) -> str:
         """Show that an agent cannot open a datapack that is not on its list."""
