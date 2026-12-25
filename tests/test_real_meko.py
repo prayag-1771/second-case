@@ -68,3 +68,5 @@ def test_story_on_a_real_server(district):
     d.records.clear()
     d.admit("sanj", "2y M, nil urine output, took Zukovin batch ZK207", 60)
     assert d.alarms["A1"].level == "known pattern"
+    # The lesson must not hide the guide from the doctor.
+    assert "What helps:" in d.alarms["A1"].guide

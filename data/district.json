@@ -51,8 +51,8 @@
   {
    "day": 5,
    "hospital": "asha",
-   "note": "Name: Riya Demo, 7y F. Cough+cold, Brompira 5 ml. Passing urine normally.",
-   "sign": "",
+   "note": "Name: Riya Demo, 7y F. Vomiting and loose motions 2 days, reduced urine since morning. On Brompira 5 ml for cough.",
+   "sign": "kidney",
    "medicine": "Brompira",
    "batch": ""
   },

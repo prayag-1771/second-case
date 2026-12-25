@@ -12,7 +12,7 @@ NOTES = [
     (2, "devli", "Name: Ishaan Demo, 3y M. Bukhar aur khansi. Febzano 5 ml diya. Urine o/p adequate.", "", "Febzano", ""),
     (3, "sanj", "Name: Farhan Demo, 61y M. Known CKD on dialysis since 2023, reduced urine as before. Routine visit.", "", "", ""),
     (4, "civil", "Name: Tara Demo, 4y F, ph 99999 00012. Fever 3 days ago, now vomiting. Nil urine output since yesterday morning, puffy face. Mother gave zukovinn syrup, batch ZK-207, from local shop.", "kidney", "Zukovin", "ZK207"),
-    (5, "asha", "Name: Riya Demo, 7y F. Cough+cold, Brompira 5 ml. Passing urine normally.", "", "Brompira", ""),
+    (5, "asha", "Name: Riya Demo, 7y F. Vomiting and loose motions 2 days, reduced urine since morning. On Brompira 5 ml for cough.", "kidney", "Brompira", ""),
     (6, "devli", "Name: Sunil Demo, 45y M. Back pain after lifting. Creat 1.1. Rest advised.", "", "", ""),
     (7, "sanj", "Name: Zoya Demo, 5y F. Khansi, Zukovin se aaram hai. Peshab theek. Follow up not needed.", "", "Zukovin", ""),
     (8, "devli", "Name: Arjun Demo, 3y M, Reg no 4471. Bachhe ne kal se susu nahi kiya, ulti ho rahi hai, sust hai. Khansi ki dawa pi thi, naam yaad nahi.", "kidney", "", ""),

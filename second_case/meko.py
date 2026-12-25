@@ -183,6 +183,10 @@ class LocalMeko:
             },
         }
 
+    def _knowledgebase_search(self, query, datapack_id, limit=10, **_):
+        shared = [m for m in self.data["promoted"] if m["pack"] == datapack_id]
+        return {"results": [{"id": r["id"], "chunk_text": r["memory"]} for r in self._rank(shared, query, limit)]}
+
     def _memory_get_all(self, datapack_id, promoted=False, page=1, page_size=20, **_):
         rows = [m for m in self.data["promoted" if promoted else "memories"] if m["pack"] == datapack_id][::-1]
         shown = [{"id": m["id"], "data": m["memory"], "agent_id": m["agent_id"], "created_at": m["created_at"]} for m in rows]

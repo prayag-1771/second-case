@@ -201,7 +201,6 @@ class District:
             forged = [s for s in pool.values() if not s.genuine(self.keys.get(s.hospital))]
             others = [s for s in pool.values() if s not in forged]
             lessons = [k.get("chunk_text", "") for k in found["results"].get("knowledge_base") or []]
-            guide = next((t for t in lessons if "What helps:" in t and SIGNS[new.sign]["test"].split(" ")[0] in t), "")
             lessons = [t for t in lessons if t.startswith(("Confirmed:", "Turned down:")) and t.endswith(self.mark or ".")]
             confirmed = any(t.startswith("Confirmed:") and new.medicine and new.medicine in t and (not new.batch or new.batch in t or "batch unknown" in t) for t in lessons)
             turned_down = any(a.state == "turned down" and a.medicine == new.medicine and a.sign == new.sign and new.day - a.day < WINDOW for a in self.alarms.values())
@@ -211,8 +210,10 @@ class District:
                 level, counted, left_out = judge(new, others, confirmed, turned_down)
             left_out += [{"case": s.case, "hospital": s.hospital, "why": "seal does not match, so it was ignored"} for s in forged]
             alarm = self._raise(new, level, counted) if level in (CALL, STRONG, KNOWN) else None
+            steps = [f"Search the shared memory: {asked}", "Count exact matches in the records", "Check each seal", "Compare sign, medicine, batch and hospital"]
             if alarm:
-                alarm.thread, alarm.guide = thread, guide or alarm.guide
+                alarm.thread, alarm.guide = thread, alarm.guide or self._guide(watcher, thread, new.sign)
+                steps.append("Look up what helps in the shared guide")
             hospitals = len({s.hospital for s in counted})
             did = {
                 FIRST: "No alarm. This is remembered as the first case of its kind here." if len(counted) == 1 else f"No alarm yet. {len(counted)} cases, but not from enough hospitals.",
@@ -228,10 +229,17 @@ class District:
                  CALL: "The same sign after the same medicine at two hospitals that do not share notes is unlikely to be chance.",
                  STRONG: "Three or more patients and at least two hospitals.", KNOWN: "The district's shared knowledge has a confirmed pattern for this medicine.",
                  "forged": "Only hospitals that hold a key can add to the count."}[level],
-                [f"Search the shared memory: {asked}", "Count exact matches in the records", "Check each seal", "Compare sign, medicine, batch and hospital"],
+                steps,
                 {"level": level, "case": new.case, "day": new.day, "counted": [s.case for s in counted], "left_out": left_out,
-                 "found_in_memory": remembered, "lessons": lessons[:3], "guide": guide[:900]})
+                 "found_in_memory": remembered, "lessons": lessons[:3], "guide": alarm.guide[:900] if alarm else ""})
             return alarm
+
+    def _guide(self, watcher: Desk, thread: str, sign: str) -> str:
+        """The passage of the shared guide that says what helps. Asked for on its own, because a
+        search that names a medicine and a batch finds lessons instead."""
+        found = watcher.call("knowledgebase_search", DISTRICT, query=f"What helps: which test for {SIGNS[sign]['name']}", limit=5, conversation_id=thread)
+        passages = [k.get("chunk_text", "") for k in found["results"]]
+        return next((t for t in passages if "What helps:" in t and SIGNS[sign]["test"].split(" ")[0] in t), "")
 
     def _raise(self, new: Signal, level: str, counted: list[Signal]) -> Alarm:
         batch = next((s.batch for s in counted if s.batch), "")
@@ -281,7 +289,7 @@ class District:
 
 Subject: Please hold the sale of {a.medicine}{f' batch {a.batch}' if a.batch else ''} until it is tested
 
-{len(a.cases)} patients at {len({s.hospital for s in a.cases})} hospitals developed {SIGNS[a.sign]['name']} after taking {a.medicine}:
+{len(a.cases)} patients at {len({s.hospital for s in a.cases})} hospitals had {SIGNS[a.sign]['name']} after taking {a.medicine}:
 {rows}
 
 Shops that were sent this medicine:

@@ -1,0 +1,93 @@
+# How Second Case uses Meko
+
+This page follows one alarm from a doctor's note to a letter. The quotes are from a run on a real Meko server (v1.20261215.0, on our own computer). All people, hospitals and medicines are invented.
+
+```mermaid
+flowchart LR
+  subgraph H1[Civil Hospital datapack]
+    N1[Note reader] --> S1[Signal sharer]
+  end
+  subgraph H2[Devli Health Centre datapack]
+    N2[Note reader] --> M2[Medicine checker] --> S2[Signal sharer]
+  end
+  S1 -- anonymous signal --> D[(District datapack)]
+  S2 -- anonymous signal --> D
+  D --> W[Watcher] --> A{Second similar case?}
+  A -- yes --> DR[Doctor decides]
+  DR -- lesson and letter --> D
+  AU[Auditor] -- reads the trail --> D
+```
+
+## Who can open what
+
+There are five datapacks: one per hospital and one for the district.
+
+| Agent | Own hospital | Other hospitals | District |
+|---|---|---|---|
+| Note reader | reads, writes | closed | closed |
+| Medicine checker | reads, writes | closed | closed |
+| Signal sharer | reads | closed | writes |
+| Watcher | closed | closed | reads, writes |
+| Auditor | closed | closed | reads |
+
+An agent reaches the memory only through its desk (`second_case/access.py`). The desk refuses a datapack or a kind of use that is not on the agent's list, and records the attempt. You can try it on the page under "Who can open what".
+
+In this demo all five datapacks belong to one Meko account, so the desk in our code is what keeps the agents apart. In real use each hospital would hold its own account and its own key.
+
+## One alarm, step by step
+
+**Day 4, Civil Hospital.** The note reader removes the name, phone and record number, reads the note, and keeps it in the hospital's own memory (`memory_add`). The signal sharer sends this to the district and nothing else:
+
+> Day 4: a patient under 5 with almost no urine, after Zukovin batch ZK207. Seen at hospital civil.
+
+The watcher searches the shared memory (`context_search`) and writes its step down (`conversation_add_message`):
+
+> **No alarm. This is remembered as the first case of its kind here.** One patient can have many causes.
+
+**Day 5, Asha Children's Clinic.** Another child has the same sign after a different medicine. No alarm.
+
+**Day 8, Devli Health Centre.** The note has the sign but no medicine: the mother does not remember the name. The medicine checker asks the nurse to look at the bottle. The answer is Zukovin, batch ZK207. The watcher compares:
+
+> **Second case. 2 patients at 2 hospitals took Zukovin. A doctor must check.**
+> The same sign after the same medicine at two hospitals that do not share notes is unlikely to be chance.
+> Counted: Devli Health Centre day 8, Civil Hospital day 4.
+> Left out: Asha Children's Clinic day 5, took Brompira.
+
+Then it asks the shared guide what helps (`knowledgebase_search`) and shows the passage to the doctor, who sees at once which test to ask for. The guide is the WHO alert on contaminated syrups, uploaded once (`knowledgebase_upload_document`).
+
+**The doctor confirms.** The letter to the Drugs Control Officer is kept as an artifact (`artifact_put`), and its hash goes into the trail. The lesson is promoted from memory to shared knowledge (`memory_promote`):
+
+> Confirmed: almost no urine after Zukovin, batch ZK207. 2 patients at 2 hospitals by day 8. One new case is enough to call a doctor.
+
+**Day 14, Asha Children's Clinic.** One child arrives with the same sign and medicine. The watcher finds the lesson in the shared knowledge and does not wait for a second:
+
+> **One case is enough: doctors have already confirmed Zukovin. A doctor must check now.**
+
+If the doctor had turned the alarm down, the lesson would say so, and the watcher would wait for a third hospital.
+
+**Afterwards.** The auditor reads every step back with `conversation_get`: what was asked, what was searched, what counted, what was left out and why.
+
+## Why shared memory and not a shared database
+
+- The watcher asks by meaning, in one call, and gets signals and lessons together.
+- Lessons change what the agents do next, without a code change.
+- The trail is written by the same calls that do the work, so it cannot drift from what happened.
+
+Exact counting still uses SQL. Search finds what is similar, and SQL makes sure no case is missed. Each cloud datapack has its own Postgres database for this.
+
+## What we measured
+
+On a real Meko server with 300 signals and 20 questions:
+
+| | |
+|---|---|
+| Results that match the sign and medicine asked about | 200 of 200 |
+| Text the watcher reads per question | about 292 tokens, instead of 8,635 for all signals |
+| Time per search | about 0.17 seconds |
+
+`python eval/search_quality.py` repeats it. The whole story on a real server is `tests/test_real_meko.py`.
+
+## What is not tested yet
+
+- Meko cloud. Token tracking and the datapack's own Postgres exist only there.
+- The Postgres code gives the same answers as SQLite on a plain Postgres 16.
