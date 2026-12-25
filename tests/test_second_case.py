@@ -61,7 +61,12 @@ def test_hospitals_alone_never_notice():
 def test_no_identity_leaves_a_hospital():
     d = play(district())
     shared = json.dumps([m for m in d.meko.data["memories"] + d.meko.data["promoted"] if m["pack"] == d.packs.id(DISTRICT)], ensure_ascii=False)
-    kept = json.dumps(d.meko.data, ensure_ascii=False)
+    # Every sentence kept anywhere. Random codes are left out: they can contain any digits.
+    kept = " ".join(m["memory"] for m in d.meko.data["memories"] + d.meko.data["promoted"])
+    kept += " ".join(f"{c['title']} {m['input']} {m['output']} {m['reasoning']}" for c in d.meko.data["conversations"].values() for m in c["messages"])
+    kept = kept.replace("case ", "Case ")
+    for code in d.cases:
+        kept = kept.replace(code, "")
     for n in DATA["notes"]:
         name = re.match(r"(?:Name|नाम): ([^,]+)", n["note"]).group(1)
         assert name not in kept
@@ -150,6 +155,28 @@ def test_model_helps_but_cannot_invent_a_batch_or_break_the_clinic():
     assert (facts.sign, facts.medicine, facts.batch, facts.tokens) == ("kidney", "Zukovin", "", 90)
     down = Model("http://m", "test", client=httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(500))))
     assert "did not answer" in read_note("4y M anuric, Zukovin", down).read_by and read_note("4y M anuric", down).sign == "kidney"
+
+
+def test_web_app_keeps_notes_inside_their_hospital():
+    from fastapi.testclient import TestClient
+
+    from second_case.app import create_app
+
+    web = TestClient(create_app())
+    for _ in range(9):
+        web.post("/api/next", json={})
+    asked = [c for c in web.get("/api/state?viewer_name=devli").json()["cases"] if c["question"]]
+    assert len(asked) == 1
+    elsewhere = web.get("/api/state?viewer_name=civil").json()["cases"]
+    assert all(not c["note"] and not c["question"] for c in elsewhere if c["hospital"] != "civil")
+    assert web.post(f"/api/cases/{asked[0]['id']}/answer?viewer_name=civil", json={"text": "Zukovin"}).status_code == 403
+    assert not web.get("/api/state").json()["alarms"]
+    web.post(f"/api/cases/{asked[0]['id']}/answer?viewer_name=devli", json={"text": "Zukovin, batch ZK-207"})
+    assert web.post("/api/alarms/A1/decide?viewer_name=devli", json={"yes": True}).status_code == 403
+    done = web.post("/api/alarms/A1/decide?viewer_name=district", json={"yes": True}).json()["alarms"][0]
+    assert done["state"] == "confirmed" and "Civil Hospital" in done["letter"]
+    assert len(web.get("/api/alarms/A1/trail").json()) == 3
+    assert not web.get("/api/state?viewer_name=civil").json()["alarms"][0]["letter"]
 
 
 def test_medicine_names():

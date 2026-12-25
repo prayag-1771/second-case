@@ -136,7 +136,8 @@ def read_note(note: str, model: Model | None = None) -> Facts:
     medicine = find_medicine(str(said.get("medicine") or ""))
     batch = re.sub(r"[^A-Z0-9]", "", str(said.get("batch") or "").upper())
     age = said.get("age") if isinstance(said.get("age"), int) and 0 <= said["age"] < 120 else None
-    dropped = any(re.search(s["no"], note.lower()) for s in SIGNS.values())
+    # The rules may veto a sign only the model saw: a harmless reason, or a normal creatinine.
+    dropped = any(re.search(s["no"], note.lower()) for s in SIGNS.values()) or re.search(r"creat(inine)?\s*[:=]?\s*[01](\.\d+)?\b", note.lower())
     return Facts(
         sign=facts.sign or ("" if dropped else sign),
         medicine=facts.medicine or medicine,
