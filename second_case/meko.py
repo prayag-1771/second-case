@@ -44,6 +44,10 @@ class MekoCloud:
         }
         self.count = 0
         self.lock = threading.Lock()
+        self._greet()
+
+    def _greet(self) -> None:
+        self.headers.pop("Mcp-Session-Id", None)
         self._rpc("initialize", {
             "protocolVersion": "2025-06-18", "capabilities": {},
             "clientInfo": {"name": "second-case", "version": "0.1"},
@@ -52,6 +56,10 @@ class MekoCloud:
 
     def _send(self, body: dict):
         reply = self.http.post(self.url, json=body, headers=self.headers)
+        if reply.status_code == 404 and self.headers.get("Mcp-Session-Id") and body["method"] == "tools/call":
+            # The server has forgotten this session, for example after a restart. Greet it again.
+            self._greet()
+            reply = self.http.post(self.url, json=body, headers=self.headers)
         if reply.status_code == 401:
             raise MekoError("Meko did not accept the key. Check MEKO_API_KEY in .env.")
         if reply.status_code >= 400:
@@ -87,7 +95,6 @@ class MekoCloud:
         if isinstance(answer, dict) and answer.get("error"):
             raise MekoError(f"{tool}: {answer.get('detail') or answer['error']}")
         return answer
-
 
     def upload(self, filename: str, content: bytes, datapack_id: str, conversation_id: str, agent_id: str) -> str:
         """Add a file to the datapack's knowledge. Meko answers with an address to send it to."""

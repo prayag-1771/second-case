@@ -7,10 +7,13 @@ from __future__ import annotations
 import json
 import os
 import secrets
-from collections import Counter
+import threading
+from collections import Counter, OrderedDict
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -23,24 +26,56 @@ from .records import Records
 ROOT = Path(__file__).parents[1]
 DATA = json.loads((ROOT / "data/district.json").read_text(encoding="utf-8"))
 DOCTOR = "district"
+MOST_NOTES = 120  # in one replay
 
 
 class Desk:
-    """One running replay of the invented district."""
+    """One visitor's replay of the invented district."""
 
-    def __init__(self):
+    def __init__(self, desks: "Desks"):
+        self.desks, self.lock, self.records = desks, threading.RLock(), None
         self.restart()
 
     def restart(self):
+        with self.lock:
+            self.leave()
+            replay = secrets.token_hex(3).upper()
+            self.records = self.desks.records.of(replay)
+            self.district = District(self.desks.meko or LocalMeko(), self.records, DATA["hospitals"], self.desks.model, replay=replay)
+            self.district.teach("guide.md", (ROOT / "data/guide.md").read_bytes())
+            self.next = 0
+            self.day = 0
+
+    def admit(self, hospital: str, note: str, day: int):
+        if len(self.district.cases) >= MOST_NOTES:
+            raise HTTPException(409, "This replay is full. Start again to add more notes.")
+        self.day = max(self.day, day)
+        self.district.admit(hospital, note, self.day)
+
+    def leave(self):
+        if self.records:
+            self.records.clear()
+
+
+class Desks:
+    """Every visitor gets a replay of their own. The ones nobody has used for longest are let go."""
+
+    def __init__(self, most: int = 50):
         key = os.environ.get("MEKO_API_KEY", "")
-        records = Records(os.environ.get("DATABASE_URL", ""))
-        records.clear()
-        records.stock(DATA["deliveries"])
-        meko = MekoCloud(key, os.environ.get("MEKO_MCP_URL") or CLOUD_URL) if key else LocalMeko()
-        self.district = District(meko, records, DATA["hospitals"], Model.from_env(), replay=secrets.token_hex(2).upper() if key else "")
-        self.district.teach("guide.md", (ROOT / "data/guide.md").read_bytes())
-        self.next = 0
-        self.day = 0
+        self.meko = MekoCloud(key, os.environ.get("MEKO_MCP_URL") or CLOUD_URL) if key else None
+        self.model = Model.from_env()
+        self.records = Records(os.environ.get("DATABASE_URL", ""))
+        self.records.stock(DATA["deliveries"])
+        self.most, self.lock, self.open = most, threading.Lock(), OrderedDict()
+
+    def of(self, visitor: str) -> Desk:
+        with self.lock:
+            if visitor not in self.open:
+                self.open[visitor] = Desk(self)
+                while len(self.open) > self.most:
+                    self.open.popitem(last=False)[1].leave()
+            self.open.move_to_end(visitor)
+            return self.open[visitor]
 
 
 def state(desk: Desk, viewer: str) -> dict:
@@ -94,9 +129,19 @@ class Try(BaseModel):
     pack: str
 
 
+def mine(request: Request, response: Response) -> Desk:
+    """The visitor's own desk, remembered by a cookie that says nothing about them."""
+    visitor = request.cookies.get("replay") or secrets.token_urlsafe(18)
+    response.set_cookie("replay", visitor, max_age=6 * 3600, httponly=True, samesite="lax")
+    return request.app.state.desks.of(visitor)
+
+
+MyDesk = Annotated[Desk, Depends(mine)]
+
+
 def create_app() -> FastAPI:
     app = FastAPI(title="Second Case")
-    desk = Desk()
+    desks = app.state.desks = Desks()
 
     def viewer(name: str) -> str:
         if name != DOCTOR and name not in DATA["hospitals"]:
@@ -105,40 +150,42 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(MekoError)
     async def memory_failed(_, error):
-        from fastapi.responses import JSONResponse
-
         return JSONResponse({"detail": f"The shared memory did not answer. {error}"}, 502)
 
+    @app.get("/api/health")
+    def health():
+        return {"ok": True, "memory": desks.meko.name if desks.meko else LocalMeko.name}
+
     @app.get("/api/state")
-    def read(viewer_name: str = DOCTOR):
+    def read(desk: MyDesk, viewer_name: str = DOCTOR):
         return state(desk, viewer(viewer_name))
 
     @app.post("/api/next")
-    def next_note(viewer_name: str = DOCTOR):
+    def next_note(desk: MyDesk, viewer_name: str = DOCTOR):
         """Admit the next patient of the replay."""
-        if desk.next < len(DATA["notes"]):
-            n = DATA["notes"][desk.next]
-            desk.next += 1
-            desk.day = max(desk.day, n["day"])
-            desk.district.admit(n["hospital"], n["note"], n["day"])
-        return state(desk, viewer(viewer_name))
+        with desk.lock:
+            if desk.next < len(DATA["notes"]):
+                n = DATA["notes"][desk.next]
+                desk.next += 1
+                desk.admit(n["hospital"], n["note"], n["day"])
+            return state(desk, viewer(viewer_name))
 
     @app.post("/api/restart")
-    def restart(viewer_name: str = DOCTOR):
+    def restart(desk: MyDesk, viewer_name: str = DOCTOR):
         desk.restart()
         return state(desk, viewer(viewer_name))
 
     @app.post("/api/notes")
-    def add(note: Note):
+    def add(desk: MyDesk, note: Note):
         viewer(note.hospital)
         if note.hospital == DOCTOR:
             raise HTTPException(403, "Only a hospital can admit a patient")
-        desk.day = max(desk.day, 1)
-        desk.district.admit(note.hospital, note.note, desk.day)
-        return state(desk, note.hospital)
+        with desk.lock:
+            desk.admit(note.hospital, note.note, 1)
+            return state(desk, note.hospital)
 
     @app.post("/api/cases/{case_id}/answer")
-    def answer(case_id: str, body: Answer, viewer_name: str):
+    def answer(desk: MyDesk, case_id: str, body: Answer, viewer_name: str):
         case = desk.district.cases.get(case_id)
         if case is None or case.hospital != viewer_name:
             raise HTTPException(403, "Only the patient's own hospital can answer")
@@ -146,13 +193,13 @@ def create_app() -> FastAPI:
         return state(desk, viewer_name)
 
     @app.get("/api/cases/{case_id}/hint")
-    def hint(case_id: str):
+    def hint(desk: MyDesk, case_id: str):
         """What the invented nurse finds out, for the replay."""
         case = desk.district.cases.get(case_id)
         return {"text": DATA["answers"].get(str(case.day), "") if case and case.question else ""}
 
     @app.post("/api/alarms/{alarm_id}/decide")
-    def decide(alarm_id: str, body: Decision, viewer_name: str):
+    def decide(desk: MyDesk, alarm_id: str, body: Decision, viewer_name: str):
         if viewer_name != DOCTOR:
             raise HTTPException(403, "Only the district's doctor decides")
         if alarm_id not in desk.district.alarms:
@@ -164,7 +211,7 @@ def create_app() -> FastAPI:
         return state(desk, DOCTOR)
 
     @app.get("/api/alarms/{alarm_id}/trail")
-    def trail(alarm_id: str):
+    def trail(desk: MyDesk, alarm_id: str):
         alarm = desk.district.alarms.get(alarm_id)
         if alarm is None:
             raise HTTPException(404, "No such alarm")
@@ -176,7 +223,7 @@ def create_app() -> FastAPI:
         return {"packs": packs, "agents": {a: {k: sorted(v) for k, v in r.items()} for a, r in RULES.items()}}
 
     @app.post("/api/access/try")
-    def try_access(body: Try):
+    def try_access(desk: MyDesk, body: Try):
         if body.agent not in RULES or body.pack not in [notes_of(h) for h in DATA["hospitals"]] + [DISTRICT]:
             raise HTTPException(404, "Unknown agent or datapack")
         return {"refused": desk.district.try_to_open(body.agent, body.pack)}
@@ -190,7 +237,7 @@ def main() -> None:
     from dotenv import load_dotenv
 
     load_dotenv(ROOT / ".env")
-    uvicorn.run(create_app(), host="127.0.0.1", port=int(os.environ.get("PORT", "8200")), log_level="warning")
+    uvicorn.run(create_app(), host=os.environ.get("HOST", "127.0.0.1"), port=int(os.environ.get("PORT", "8200")), log_level="warning")
 
 
 if __name__ == "__main__":

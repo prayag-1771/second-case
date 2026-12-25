@@ -179,6 +179,24 @@ def test_web_app_keeps_notes_inside_their_hospital():
     assert not web.get("/api/state?viewer_name=civil").json()["alarms"][0]["letter"]
 
 
+def test_visitors_do_not_see_or_count_each_others_cases():
+    from fastapi.testclient import TestClient
+
+    from second_case.app import create_app
+
+    app = create_app()
+    one, two = TestClient(app), TestClient(app)
+    for _ in range(9):
+        one.post("/api/next", json={})
+    assert one.get("/api/state").json()["patients"] == 9 and two.get("/api/state").json()["patients"] == 0
+    # Two visitors each bring one matching case. That must not add up to a second case.
+    for web, hospital in ((one, "asha"), (two, "devli")):
+        web.post("/api/restart", json={})
+        web.post("/api/notes", json={"hospital": hospital, "note": "Name: Demo, 4y F. Anuric since last night. Zukovin batch ZK 207."})
+        seen = web.get("/api/state").json()
+        assert len(seen["cases"]) == 1 and not seen["alarms"]
+
+
 def test_guide_is_found_and_never_mistaken_for_a_confirmed_pattern():
     d = district()
     d.teach("guide.md", (Path(__file__).parents[1] / "data/guide.md").read_bytes())
