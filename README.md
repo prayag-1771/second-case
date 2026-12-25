@@ -78,7 +78,7 @@ python -m second_case.app
 
 Open http://127.0.0.1:8200/ for the board, where the replay starts by itself, or http://127.0.0.1:8200/desk/ to use the desk. "Fill in 8 days" on the desk brings you straight to the first alarm. Every visitor gets their own district, shared by both pages. With no settings, it runs on a small stand-in for Meko that follows the same rules, so you can try it at once.
 
-The public copy keeps its pages on Vercel (`ui/vercel.json`) and its server on Render's free plan. That server is too small for Meko, so the public copy uses the stand-in. It also sleeps when nobody visits, and the first visit after that waits about a minute.
+The public copy keeps its pages on Vercel (`ui/vercel.json`) and its server on Render's free plan. That server is too small for Meko, so the public copy uses the stand-in. It also sleeps when nobody visits, so the first visit after a quiet time can wait up to a minute.
 
 **With Meko.** Copy `.env.example` to `.env`, then either:
 
