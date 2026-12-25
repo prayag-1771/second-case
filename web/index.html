@@ -12,9 +12,9 @@
   <meta property="og:image" content="https://second-case.vercel.app/preview.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="A timeline of four hospitals on day 8. A red line joins two cases at two hospitals: the same syrup, the same batch and the same serious sign. The headline says: Second similar case, a doctor is called.">
+  <meta property="og:image:alt" content="A model of a district with four hospitals on day 8. Red lines run from two of them to the shared memory over the district office: the same syrup, the same batch and the same serious sign. The headline says: Second similar case, a doctor is called.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#0f1b17">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/public-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
@@ -30,10 +30,7 @@
   <main>
     <section class="intro">
       <h1><span>The first case is a mystery.</span> <span>The second should be an alarm.</span></h1>
-      <div>
-        <p class="lead">Each hospital has a team of agents, and all of them share one governed memory. Patient notes stay in their hospital. When a second similar case appears anywhere in the district, a doctor is called.</p>
-        <p class="soft">In September 2025, a contaminated cough syrup gave children in Chhindwara, India, kidney failure. They were taken to several hospitals, and about a month passed between the first death and the ban on its sale. Sources: <a href="https://www.newslaundry.com/2025/10/07/4-ml-of-poison-four-times-a-day-inside-the-coldrif-tragedy-that-took-17-children-2">Newslaundry</a>, <a href="https://newsonair.gov.in/madhya-pradesh-bans-coldrif-cough-syrup-following-childrens-deaths-from-kidney-failure/">All India Radio</a>.</p>
-      </div>
+      <p class="lead">Each hospital has a team of agents, and all of them share one governed memory. Patient notes stay in their hospital. When a second similar case appears anywhere in the district, a doctor is called.</p>
     </section>
 
     <section class="console" id="replay" data-state="quiet" aria-labelledby="headline">
@@ -45,17 +42,24 @@
         </div>
         <div class="act" id="act"></div>
       </div>
-      <div class="timeline" id="timeline" role="group" aria-label="Timeline of the four hospitals"></div>
+      <div class="map" id="map">
+        <p class="map-key"><span><i class="paper"></i>Notes stay in the hospital</span><span><i></i>Signals go to the shared memory</span><span><i class="same"></i>Matching cases</span></p>
+      </div>
       <section class="log" aria-labelledby="log-title">
         <div class="log-head"><h3 id="log-title">Calls to the shared memory</h3><p id="log-sum"></p></div>
         <div class="log-body"><table id="log"></table></div>
       </section>
+      <div class="timeline" id="timeline" role="group" aria-label="Timeline of the four hospitals"></div>
     </section>
 
-    <section class="use" aria-labelledby="use-title">
-      <div><h2 id="use-title">Work with it yourself</h2><p>The desk is the page for daily work. It opens on the same patients as the replay.</p></div>
-      <a href="/desk/?at=civil"><b>At a hospital</b><span>Write a doctor's note, check what the agents read, answer their questions, and see which medicines to stop.</span></a>
-      <a href="/desk/?at=district"><b>As the district doctor</b><span>See which alarms wait and why, then confirm and print the letter, or turn the alarm down.</span></a>
+    <section class="use" aria-labelledby="case-title">
+      <div>
+        <h2 id="case-title">This happened in September 2025</h2>
+        <p>A contaminated cough syrup gave children in Chhindwara, India, kidney failure. They were taken to several hospitals, and about a month passed between the first death and the ban on its sale.</p>
+        <p>Sources: <a href="https://www.newslaundry.com/2025/10/07/4-ml-of-poison-four-times-a-day-inside-the-coldrif-tragedy-that-took-17-children-2">Newslaundry</a>, <a href="https://newsonair.gov.in/madhya-pradesh-bans-coldrif-cough-syrup-following-childrens-deaths-from-kidney-failure/">All India Radio</a></p>
+      </div>
+      <a class="panel" href="/desk/?at=civil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V7l8-4 8 4v14M2 21h20M12 8v6M9 11h6M9.500 21v-4h5v4"/></svg><b>Work at a hospital</b><span>Write a doctor's note, check what the agents read, answer their questions, and see which medicines to stop.</span></a>
+      <a class="panel" href="/desk/?at=district"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l3 3v15H4V3h3M8 9h8M8 13h4M12 17l2 2 4-5"/></svg><b>Work as the district doctor</b><span>See which alarms wait and why, then confirm and print the letter, or turn the alarm down.</span></a>
     </section>
 
     <section id="privacy" aria-labelledby="privacy-title">
@@ -64,7 +68,7 @@
         <p>Inside each hospital, agents remove who the patient is and read the rest. What goes out is a record with fixed fields, so no words from the note can slip into it.</p>
       </div>
       <div class="leaves">
-        <div class="panel"><h3>Kept at Civil Hospital, Neemgarh</h3><p class="note" id="note"></p><p class="soft">The name and the phone number were removed before the note was kept.</p><table id="read"></table></div>
+        <div class="panel"><h3>Kept at Civil Hospital, Neemgarh</h3><p class="note sheet" id="note"></p><p class="soft">The name and the phone number were removed before the note was kept.</p><table id="read"></table></div>
         <div class="panel signal"><h3>Sent to the district</h3><dl id="signal"></dl>
           <div class="row"><button type="button" id="tamper" disabled>Change the medicine on the way</button><p id="sealed" role="status">The hospital signs every signal with its own key.</p></div></div>
       </div>

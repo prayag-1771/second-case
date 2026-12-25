@@ -1,5 +1,5 @@
 // The shared memory: what each datapack holds, who may open it, and what the calls are for.
-import { AGENTS, JOBS, USES } from "./agents.js";
+import { AGENTS, JOBS, USES, icon } from "./agents.js";
 import { el, many, row, table } from "./dom.js";
 
 const DISTRICT = "district-signals";
@@ -24,7 +24,7 @@ export function access({ agents }, view, refused, attempt) {
   const closed = (agent, pack, span) => el("td", { colSpan: span }, el("button", { type: "button", className: refused.has(agent + pack) ? "shut refused" : "shut", "aria-label": `Closed to the ${AGENTS[agent].toLowerCase()}. Try to open it.`, onclick: () => attempt(agent, pack) }, refused.has(agent + pack) ? "Refused" : "Closed"));
   const opened = (may, n) => el("td", {}, el("b", {}, may.length > 1 ? "Reads and writes" : may.includes("read") ? "Reads" : "Writes"), " ", el("span", { className: "soft" }, many(n, "call")));
   return table(heads, Object.entries(agents).map(([agent, rules]) => {
-    const name = el("th", { scope: "row" }, AGENTS[agent], el("small", {}, JOBS[agent]));
+    const name = el("th", { scope: "row" }, icon(agent), AGENTS[agent], el("small", {}, JOBS[agent]));
     const district = rules[DISTRICT] ? opened(rules[DISTRICT], made(agent, false)) : closed(agent, DISTRICT);
     return row(rules.own ? heads : [heads[0], "Every hospital's notes", heads[3]], rules.own ? [name, opened(rules.own, made(agent, true)), closed(agent, "hospital-devli"), district] : [name, closed(agent, "hospital-civil", 2), district]);
   }));

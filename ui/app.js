@@ -21,6 +21,7 @@ let viewer = DOCTOR;
 let playing = false;
 let busy = false;
 let rules = null;
+let map = null; // the live model of the district, once it has loaded
 let changed = null; // the server's answer about the signal that was changed on the way
 
 const pause = (ms) => new Promise((done) => setTimeout(done, ms * pace));
@@ -179,6 +180,7 @@ async function show(data) {
   view = data;
   timeline.show(view);
   log.show(view);
+  map?.show(view);
   words();
   why();
   privacy();
@@ -272,6 +274,19 @@ $("tamper").addEventListener("click", () => act(async () => {
   privacy();
 }));
 
+/** The model is an extra: the timeline tells the same story, so the page works without it. */
+async function openMap() {
+  const without = () => { map?.dispose(); map = null; $("replay").classList.add("flat"); };
+  try {
+    const [{ District }] = await Promise.all([import("./district/stage.js"), document.fonts.ready, document.fonts.load('650 40px "Public Sans"')]);
+    map = new District($("map"), EMPTY.hospitals, { still, onSlow: without });
+    map.show(view || EMPTY);
+  } catch {
+    without();
+  }
+}
+const opened = openMap();
+
 await act(async () => {
   const first = await wake(at("/state"), (text) => {
     timeline.show(EMPTY);
@@ -283,6 +298,7 @@ await act(async () => {
 if (view) {
   rules = await api("/access");
   memory();
+  await opened;
   // The replay starts by itself once, unless the visitor is already doing something.
   const touched = new Promise((done) => ["pointerdown", "keydown"].forEach((kind) => addEventListener(kind, () => done(true), { once: true })));
   if (!still && !view.day && settings.get("play") !== "off" && !(await Promise.race([touched, pause(3200)]))) {

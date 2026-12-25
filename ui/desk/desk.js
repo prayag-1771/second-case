@@ -274,7 +274,7 @@ function letter(a) {
     const list = lines.filter((l) => l.startsWith("- "));
     return [el("p", { className: part.startsWith("Subject:") ? "subject" : "" }, lines.filter((l) => !l.startsWith("- ")).join(" ")), list.length ? el("ul", {}, list.map((l) => el("li", {}, l.slice(2)))) : ""];
   });
-  return el("section", { className: "letter" }, el("h3", {}, "The letter"), el("div", { className: "paper" }, parts),
+  return el("section", { className: "letter" }, el("h3", {}, "The letter"), el("div", { className: "paper sheet" }, parts),
     el("div", { className: "row" }, el("button", { type: "button", className: "main", onclick: () => print() }, "Print the letter"), copy));
 }
 
