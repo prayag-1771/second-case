@@ -2,7 +2,7 @@
 
 **The first case is a mystery. The second case should be an alarm.**
 
-In 2025, children in Chhindwara, India fell ill after taking a contaminated cough syrup. Each hospital saw one or two children with failing kidneys. No hospital saw enough to suspect the medicine, and the syrup stayed on sale for weeks.
+In September 2025, children in Chhindwara, India died of kidney failure after taking a contaminated cough syrup. The first death was on 4 September. The crackdown on the syrup came in the first week of October. One sick child looks like bad luck. It takes several, seen together, to suspect a medicine, and they rarely all go to one hospital.
 
 Second Case gives each hospital a team of agents that share one governed memory. Patient notes stay inside the hospital. Only an anonymous signal goes out: the kind of illness, the medicine and the week. When a second similar case appears at any other hospital, the shared memory connects the two and a doctor is asked to check.
 
