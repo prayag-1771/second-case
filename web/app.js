@@ -178,6 +178,11 @@ function doctorPanel() {
       el("div", { className: "row" }, el("button", { className: "main", type: "button", on: send(true) }, "Confirm and write the letter")),
       el("div", { className: "row" }, why, el("button", { type: "button", on: send(false) }, "Turn it down")));
   }
+  const helps = /What helps:[^\n]*/.exec(alarm.guide || "")?.[0];
+  const source = /https:\/\/www\.who\.int\/\S+/.exec(alarm.guide || "")?.[0];
+  if (helps) {
+    parts.push(el("h3", {}, "From the shared guide"), el("p", {}, helps.replace("What helps: ", "").replace(/^./, (c) => c.toUpperCase()), source ? " " : "", source ? el("a", { href: source, target: "_blank", rel: "noopener" }, "WHO alert, October 2025") : ""));
+  }
   parts.push(el("h3", {}, alarm.batch ? `Shops that were sent batch ${alarm.batch}` : `Shops that were sent ${alarm.medicine}`),
     el("ul", { className: "shops" }, ...alarm.shops.map((s) => el("li", {}, el("b", {}, s.shop), ` ${s.area}, ${s.packs} bottles from ${s.wholesaler}`))));
   if (alarm.letter) {
@@ -229,7 +234,7 @@ async function render() {
   $("left").replaceChildren(...(viewer === "district" ? doctorPanel() : hospitalPanel()).filter(Boolean));
   $("right").replaceChildren(...(await trailPanel()));
   const u = view.usage;
-  $("setup").textContent = `Memory: ${view.memory}. Exact counts: ${view.records}. Notes read by: ${view.model ? `${view.model} and rules` : "rules only, no model is set up"}.${u.context_saved ? ` Searches sent ${u.context_sent} tokens instead of ${u.context_sent + u.context_saved}.` : ""}`;
+  $("setup").textContent = `Memory: ${view.memory}. Exact counts: ${view.records}. Notes read by: ${view.model ? `${view.model} and rules` : "rules only, no model is set up"}.${u.model ? ` Tokens used to read notes: ${u.model}.` : ""}`;
 }
 
 async function playToAlarm() {

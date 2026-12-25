@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -14,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from .access import DISTRICT, RULES, notes_of
 from .district import District, alone
-from .meko import LocalMeko, MekoCloud, MekoError
+from .meko import CLOUD_URL, LocalMeko, MekoCloud, MekoError
 from .reader import SIGNS, Model
 from .records import Records
 
@@ -34,8 +35,9 @@ class Desk:
         records = Records(os.environ.get("DATABASE_URL", ""))
         records.clear()
         records.stock(DATA["deliveries"])
-        meko = MekoCloud(key, os.environ.get("MEKO_MCP_URL", "https://mcp.mekodata.ai/mcp")) if key else LocalMeko()
-        self.district = District(meko, records, DATA["hospitals"], Model.from_env())
+        meko = MekoCloud(key, os.environ.get("MEKO_MCP_URL") or CLOUD_URL) if key else LocalMeko()
+        self.district = District(meko, records, DATA["hospitals"], Model.from_env(), replay=secrets.token_hex(2).upper() if key else "")
+        self.district.teach("guide.md", (ROOT / "data/guide.md").read_bytes())
         self.next = 0
         self.day = 0
 
@@ -60,7 +62,7 @@ def state(desk: Desk, viewer: str) -> dict:
     alarms = [{
         "id": a.id, "sign": SIGNS[a.sign]["name"], "medicine": a.medicine, "batch": a.batch, "level": a.level, "day": a.day, "state": a.state,
         "cases": [s.case for s in a.cases], "hospitals": len({s.hospital for s in a.cases}), "decidedBy": a.decided_by, "why": a.why,
-        "letter": a.letter if viewer == DOCTOR else "", "shops": a.shops if viewer == DOCTOR else [],
+        "letter": a.letter if viewer == DOCTOR else "", "guide": a.guide, "shops": a.shops if viewer == DOCTOR else [],
     } for a in d.alarms.values()]
     upcoming = DATA["notes"][desk.next]["day"] if desk.next < len(DATA["notes"]) else None
     return {

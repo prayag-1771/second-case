@@ -118,7 +118,7 @@ def test_doctor_decides_and_the_district_learns():
     d = play(district(), until=8)
     alarm = d.decide("A1", "Dr. Demo", True)
     assert alarm.state == "confirmed" and "Neem Medical" in alarm.letter and "Lake Medicos" not in alarm.letter
-    assert d.meko.call("artifact_get", content_hash=alarm.letter_hash)["filename"] == "hold-zukovin.md"
+    assert d.meko.call("artifact_get", content_hash=alarm.letter_hash, conversation_id=alarm.thread)["filename"] == "hold-zukovin.md"
     with pytest.raises(ValueError):
         d.decide("A1", "Dr. Demo", False)
     # The lesson is shared knowledge now, so a later single case is enough.
@@ -177,6 +177,23 @@ def test_web_app_keeps_notes_inside_their_hospital():
     assert done["state"] == "confirmed" and "Civil Hospital" in done["letter"]
     assert len(web.get("/api/alarms/A1/trail").json()) == 3
     assert not web.get("/api/state?viewer_name=civil").json()["alarms"][0]["letter"]
+
+
+def test_guide_is_found_and_never_mistaken_for_a_confirmed_pattern():
+    d = district()
+    d.teach("guide.md", (Path(__file__).parents[1] / "data/guide.md").read_bytes())
+    play(d, until=8)
+    assert d.alarms["A1"].level == "second case" and "WHO Medical Product Alert" in d.alarms["A1"].guide
+
+
+def test_a_new_replay_does_not_count_an_old_one():
+    meko, records = LocalMeko(), Records()
+    first = play(District(meko, records, DATA["hospitals"], replay="AAAA"), until=8)
+    first.decide("A1", "Dr. Demo", True)
+    records.clear()
+    second = play(District(meko, records, DATA["hospitals"], replay="BBBB"), until=8)
+    assert second.alarms["A1"].level == "second case" and len(second.trail(second.alarms["A1"].thread)) == 2
+    assert len(meko.data["datapacks"]) == 5
 
 
 def test_medicine_names():

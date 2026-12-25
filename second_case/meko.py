@@ -89,12 +89,19 @@ class MekoCloud:
         return answer
 
 
+    def upload(self, filename: str, content: bytes, datapack_id: str, conversation_id: str, agent_id: str) -> str:
+        """Add a file to the datapack's knowledge. Meko answers with an address to send it to."""
+        offer = self.call("knowledgebase_upload_document", filename=filename, size=len(content), content_hash=hashlib.sha256(content).hexdigest(),
+                          content_head_base64=base64.b64encode(content[:3072]).decode(), datapack_id=datapack_id, conversation_id=conversation_id, agent_id=agent_id)
+        if not offer.get("already_uploaded"):
+            sent = self.http.post(offer["url"], data=offer.get("fields") or {}, files={"file": (filename, content)})
+            if sent.status_code >= 400:
+                raise MekoError(f"The file was not accepted ({sent.status_code}).")
+        return offer.get("key", "")
+
+
 def _words(text: str) -> list[str]:
     return re.findall(r"[^\W_]+", text.lower())
-
-
-def _tokens(text: str) -> int:
-    return max(1, len(text) // 4)
 
 
 class LocalMeko:
@@ -116,7 +123,16 @@ class LocalMeko:
         with self.lock:
             pack = args.get("datapack_id")
             if pack and pack not in self.data["datapacks"]:
-                raise MekoError(f"No datapack {pack}")
+                raise MekoError(f"{tool}: no datapack {pack}")
+            # The same rules the real server has, so a test here means something there.
+            if tool != "conversation_create" and not args.get("conversation_id"):
+                raise MekoError(f"{tool}: Pass conversation_id from the stored chat")
+            if tool in ("conversation_get", "conversation_add_message"):
+                chat = self.data["conversations"].get(args["conversation_id"])
+                if chat is None or chat["agent_id"] != args.get("agent_id") or chat["pack"] != pack:
+                    raise MekoError(f"{tool}: this agent has no such conversation in this datapack")
+            if not isinstance(args.get("metadata", ""), str):
+                raise MekoError(f"{tool}: metadata must be a JSON string")
             answer = run(**args)
             if self.path and not tool.endswith(("search", "get", "list", "get_all")):
                 self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -159,15 +175,12 @@ class LocalMeko:
         private = [m for m in self.data["memories"] if m["pack"] == datapack_id]
         shared = [m for m in self.data["promoted"] if m["pack"] == datapack_id]
         memory, knowledge = self._rank(private, query, limit), self._rank(shared, query, limit)
-        sent = sum(_tokens(r["memory"]) for r in memory + knowledge)
-        everything = sum(_tokens(r["memory"]) for r in private + shared)
         return {
             "results": {
                 "memory": memory,
-                "knowledge_base": [{"id": r["id"], "text": r["memory"], "score": r["score"]} for r in knowledge],
+                "knowledge_base": [{"id": r["id"], "chunk_text": r["memory"], "score": r["score"]} for r in knowledge],
                 "conversation": {"results": []},
             },
-            "token_savings": {"total_tokens": sent, "tokens_saved": max(0, everything - sent)},
         }
 
     def _memory_get_all(self, datapack_id, promoted=False, page=1, page_size=20, **_):
@@ -184,9 +197,9 @@ class LocalMeko:
         return {"promoted": [m["id"] for m in moved]}
 
     # Conversations
-    def _conversation_create(self, agent_id, session_id, datapack_id, title="", metadata=None, **_):
+    def _conversation_create(self, agent_id, session_id, datapack_id="", title="", metadata=None, **_):
         for c in self.data["conversations"].values():
-            if c["session"] == session_id and c["pack"] == datapack_id:
+            if (c["session"], c["pack"], c["agent_id"]) == (session_id, datapack_id, agent_id):
                 return {k: c[k] for k in ("id", "agent_id", "title")}
         c = {"id": uuid.uuid4().hex, "agent_id": agent_id, "title": title, "session": session_id, "pack": datapack_id,
              "metadata": json.loads(metadata) if metadata else {}, "messages": []}
@@ -194,18 +207,14 @@ class LocalMeko:
         return {k: c[k] for k in ("id", "agent_id", "title")}
 
     def _conversation_add_message(self, conversation_id, input, output, agent_id="", reasoning="", plan=None, metadata=None, **_):
-        c = self.data["conversations"].get(conversation_id)
-        if c is None:
-            raise MekoError("No such conversation")
+        c = self.data["conversations"][conversation_id]
         message = {"message_id": str(uuid.uuid4()), "conversation_id": conversation_id, "input": input, "output": output,
                    "reasoning": reasoning, "plan": plan or [], "metadata": json.loads(metadata) if metadata else {}, "created_at": _now()}
         c["messages"].append(message)
         return {"message_id": message["message_id"], "conversation_id": conversation_id}
 
     def _conversation_get(self, conversation_id, include_messages=False, **_):
-        c = self.data["conversations"].get(conversation_id)
-        if c is None:
-            raise MekoError("No such conversation")
+        c = self.data["conversations"][conversation_id]
         return {"id": c["id"], "title": c["title"], "agent_id": c["agent_id"], "metadata": c["metadata"],
                 "messages": c["messages"] if include_messages else []}
 
@@ -214,6 +223,14 @@ class LocalMeko:
         return {"ok": True}
 
     # Files
+    def upload(self, filename: str, content: bytes, datapack_id: str, conversation_id: str, agent_id: str) -> str:
+        """Each section of the file becomes one passage that a search can return."""
+        with self.lock:
+            sections = [s.strip() for s in content.decode("utf-8").split("\n## ")[1:]]
+            self.data["promoted"] += [{"id": str(uuid.uuid4()), "memory": s, "metadata": {"file": filename}, "agent_id": agent_id,
+                                       "run_id": conversation_id, "created_at": _now(), "pack": datapack_id} for s in sections]
+        return filename
+
     def _artifact_put(self, filename, content_base64, content_type, datapack_id, **_):
         content = base64.b64decode(content_base64)
         digest = hashlib.sha256(content).hexdigest()

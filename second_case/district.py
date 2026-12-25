@@ -12,6 +12,7 @@ import threading
 from dataclasses import dataclass, field
 
 from .access import DISTRICT, Desk, NotAllowed, Packs, notes_of
+from .meko import MekoError
 from .reader import SIGNS, Facts, Model, find_batch, find_medicine, read_note
 from .records import Records
 from .signals import Signal, without_identity
@@ -48,6 +49,7 @@ class Alarm:
     letter_hash: str = ""
     shops: list[dict] = field(default_factory=list)
     thread: str = ""
+    guide: str = ""     # the passage of the guide that the search found
 
 
 def judge(new: Signal, others: list[Signal], confirmed: bool = False, turned_down: bool = False) -> tuple[str, list[Signal], list[dict]]:
@@ -80,19 +82,28 @@ def judge(new: Signal, others: list[Signal], confirmed: bool = False, turned_dow
 
 
 class District:
-    def __init__(self, meko, records: Records, hospitals: dict[str, str], model: Model | None = None, keys: dict[str, bytes] | None = None):
+    def __init__(self, meko, records: Records, hospitals: dict[str, str], model: Model | None = None, keys: dict[str, bytes] | None = None, replay: str = ""):
         self.meko, self.records, self.hospitals, self.model = meko, records, hospitals, model
         self.packs = Packs(meko)
+        # Datapacks are reused, because a free account may make only ten. Each replay is marked,
+        # so it does not count what an earlier replay left behind.
+        self.replay = replay
+        self.mark = f" Replay {replay}." if replay else ""
+        self.packs.session = f"-{replay}" if replay else ""
         self.keys = keys or {h: secrets.token_bytes(32) for h in hospitals}
         self.refusals: list[dict] = []
         self.cases: dict[str, Case] = {}
         self.alarms: dict[str, Alarm] = {}
         self.signal_memory: dict[str, str] = {}
-        self.usage = {"model": 0, "context_sent": 0, "context_saved": 0}
+        self.usage = {"model": 0}
         self.lock = threading.RLock()
 
     def desk(self, agent: str, hospital: str | None = None) -> Desk:
         return Desk(agent, self.packs, hospital, self.refusals)
+
+    def teach(self, filename: str, content: bytes) -> None:
+        """Put a guide into the district's shared knowledge, where the watcher's searches find it."""
+        self.desk("watcher").upload(DISTRICT, filename, content)
 
     # From note to signal, inside one hospital ---------------------------------------------
 
@@ -115,17 +126,25 @@ class District:
                 ["Remove the identity", "Read the note", "Keep it in this hospital's own memory"], facts.asdict())
             if facts.tokens:
                 self.usage["model"] += facts.tokens
-                reader.call("track_token_usage", pack, conversation_id=case.thread, name="read_note", total_tokens=facts.tokens, model=self.model.name)
+                self._count_tokens(reader, pack, case.thread, facts.tokens)
             if facts.sign:
                 if not facts.medicine:
                     self._ask_for_medicine(case)
                 self._share(case)
             return case
 
+    def _count_tokens(self, desk: Desk, pack: str, thread: str, tokens: int) -> None:
+        """Meko Cloud keeps token counts. The self-hosted server has no such tool, so skip it there."""
+        try:
+            desk.call("track_token_usage", pack, conversation_id=thread, name="read_note", total_tokens=tokens, model=self.model.name)
+        except MekoError:
+            pass
+
     def _ask_for_medicine(self, case: Case) -> None:
         case.question = "What did the patient take in the last 10 days? Please ask for the bottle and read the batch number."
-        self.desk("medicine_checker", case.hospital).write_turn(
-            notes_of(case.hospital), case.thread, "Is anything missing?", case.question,
+        checker = self.desk("medicine_checker", case.hospital)
+        checker.write_turn(
+            notes_of(case.hospital), checker.thread(notes_of(case.hospital), f"case-{case.id}", f"Case {case.id}"), "Is anything missing?", case.question,
             "The note has a serious sign but names no medicine. Without it, this case cannot be compared with others.",
             ["Check the note for a medicine", "Ask the nurse"], {"missing": "medicine"})
 
@@ -136,12 +155,13 @@ class District:
             medicine, batch = find_medicine(text), find_batch(text)
             pack = notes_of(case.hospital)
             checker = self.desk("medicine_checker", case.hospital)
+            thread = checker.thread(pack, f"case-{case.id}", f"Case {case.id}")
             if not medicine:
-                checker.write_turn(pack, case.thread, without_identity(text), "I do not know this medicine. The case stays open.", "No known medicine is close to this name.", ["Compare with the medicine list"], {})
+                checker.write_turn(pack, thread, without_identity(text), "I do not know this medicine. The case stays open.", "No known medicine is close to this name.", ["Compare with the medicine list"], {})
                 return case
             case.facts.medicine, case.facts.batch, case.question = medicine, batch or case.facts.batch, ""
-            checker.call("memory_add", pack, text=f"Case {case.id} took {medicine}" + (f", batch {batch}" if batch else ""), conversation_id=case.thread, metadata={"case": case.id})
-            checker.write_turn(pack, case.thread, without_identity(text), f"Noted: {medicine}" + (f", batch {batch}." if batch else "."), "The nurse read it from the bottle.", ["Match the name with the medicine list", "Update the case"], {"medicine": medicine, "batch": batch})
+            checker.call("memory_add", pack, text=f"Case {case.id} took {medicine}" + (f", batch {batch}" if batch else ""), conversation_id=thread, metadata={"case": case.id})
+            checker.write_turn(pack, thread, without_identity(text), f"Noted: {medicine}" + (f", batch {batch}." if batch else "."), "The nurse read it from the bottle.", ["Match the name with the medicine list", "Update the case"], {"medicine": medicine, "batch": batch})
             self._share(case)
             return case
 
@@ -152,7 +172,7 @@ class District:
         signal = Signal(case.id, version, case.hospital, f.sign, f.age_band, f.medicine, f.batch, case.day).sealed(self.keys[case.hospital])
         case.signal = signal
         sharer = self.desk("signal_sharer", case.hospital)
-        added = sharer.call("memory_add", DISTRICT, text=signal.sentence(), metadata=signal.asdict())
+        added = sharer.call("memory_add", DISTRICT, text=signal.sentence() + self.mark, metadata={**signal.asdict(), "replay": self.replay})
         self.signal_memory[signal.case] = added["results"][0]["id"] if added.get("results") else ""
         self.records.keep(signal)
         self.look(signal)
@@ -163,14 +183,14 @@ class District:
         """The watcher compares one new signal with everything the district remembers."""
         with self.lock:
             watcher = self.desk("watcher")
+            thread = watcher.thread(DISTRICT, f"watch-{new.sign}-{new.medicine or 'unknown'}", f"{SIGNS[new.sign]['name']}, {new.medicine or 'medicine unknown'}")
             asked = f"{SIGNS[new.sign]['name']} after {new.medicine or 'an unknown medicine'}" + (f" batch {new.batch}" if new.batch else "")
-            found = watcher.call("context_search", DISTRICT, query=asked, limit=10)
-            saved = found.get("token_savings") or {}
-            self.usage["context_sent"] += int(saved.get("total_tokens") or 0)
-            self.usage["context_saved"] += int(saved.get("tokens_saved") or 0)
+            found = watcher.call("context_search", DISTRICT, query=asked + self.mark, limit=10, conversation_id=thread)
             pool = {s.case: s for s in self.records.recent(new.sign, new.day, WINDOW)}
             remembered = 0
             for hit in found["results"].get("memory") or []:
+                if (hit.get("metadata") or {}).get("replay", "") != self.replay:
+                    continue
                 try:
                     s = Signal(**{k: v for k, v in (hit.get("metadata") or {}).items() if k in Signal.__dataclass_fields__})
                 except TypeError:
@@ -180,7 +200,9 @@ class District:
                     pool[s.case] = s
             forged = [s for s in pool.values() if not s.genuine(self.keys.get(s.hospital))]
             others = [s for s in pool.values() if s not in forged]
-            lessons = [k.get("text", "") for k in found["results"].get("knowledge_base") or []]
+            lessons = [k.get("chunk_text", "") for k in found["results"].get("knowledge_base") or []]
+            guide = next((t for t in lessons if "What helps:" in t and SIGNS[new.sign]["test"].split(" ")[0] in t), "")
+            lessons = [t for t in lessons if t.startswith(("Confirmed:", "Turned down:")) and t.endswith(self.mark or ".")]
             confirmed = any(t.startswith("Confirmed:") and new.medicine and new.medicine in t and (not new.batch or new.batch in t or "batch unknown" in t) for t in lessons)
             turned_down = any(a.state == "turned down" and a.medicine == new.medicine and a.sign == new.sign and new.day - a.day < WINDOW for a in self.alarms.values())
             if not new.genuine(self.keys.get(new.hospital)):
@@ -189,9 +211,8 @@ class District:
                 level, counted, left_out = judge(new, others, confirmed, turned_down)
             left_out += [{"case": s.case, "hospital": s.hospital, "why": "seal does not match, so it was ignored"} for s in forged]
             alarm = self._raise(new, level, counted) if level in (CALL, STRONG, KNOWN) else None
-            thread = watcher.thread(DISTRICT, f"watch-{new.sign}-{new.medicine or 'unknown'}", f"{SIGNS[new.sign]['name']}, {new.medicine or 'medicine unknown'}")
             if alarm:
-                alarm.thread = thread
+                alarm.thread, alarm.guide = thread, guide or alarm.guide
             hospitals = len({s.hospital for s in counted})
             did = {
                 FIRST: "No alarm. This is remembered as the first case of its kind here." if len(counted) == 1 else f"No alarm yet. {len(counted)} cases, but not from enough hospitals.",
@@ -209,7 +230,7 @@ class District:
                  "forged": "Only hospitals that hold a key can add to the count."}[level],
                 [f"Search the shared memory: {asked}", "Count exact matches in the records", "Check each seal", "Compare sign, medicine, batch and hospital"],
                 {"level": level, "case": new.case, "day": new.day, "counted": [s.case for s in counted], "left_out": left_out,
-                 "found_in_memory": remembered, "lessons": lessons[:3], "tokens_sent": saved.get("total_tokens"), "tokens_saved": saved.get("tokens_saved")})
+                 "found_in_memory": remembered, "lessons": lessons[:3], "guide": guide[:900]})
             return alarm
 
     def _raise(self, new: Signal, level: str, counted: list[Signal]) -> Alarm:
@@ -237,13 +258,13 @@ class District:
             if yes:
                 alarm.state, alarm.letter = "confirmed", self._letter(alarm)
                 kept = watcher.call("artifact_put", DISTRICT, filename=f"hold-{alarm.medicine.replace(' ', '-').lower()}.md",
-                                    content_base64=base64.b64encode(alarm.letter.encode()).decode(), content_type="text/markdown")
+                                    content_base64=base64.b64encode(alarm.letter.encode()).decode(), content_type="text/markdown", conversation_id=alarm.thread)
                 alarm.letter_hash = kept.get("content_hash") or hashlib.sha256(alarm.letter.encode()).hexdigest()
                 lesson = f"Confirmed: {name} after {alarm.medicine}, {batch}. {len(alarm.cases)} patients at {len({s.hospital for s in alarm.cases})} hospitals by day {alarm.day}. One new case is enough to call a doctor."
             else:
                 alarm.state = "turned down"
                 lesson = f"Turned down: {name} after {alarm.medicine}, {batch}. Reason: {why or 'not given'}. Wait for a third hospital before calling again."
-            added = watcher.call("memory_add", DISTRICT, text=lesson, conversation_id=alarm.thread, metadata={"alarm": alarm.id})
+            added = watcher.call("memory_add", DISTRICT, text=lesson + self.mark, conversation_id=alarm.thread, metadata={"alarm": alarm.id})
             promoted = [r["id"] for r in added.get("results", [])]
             if promoted:
                 # From one agent's memory to knowledge every hospital's agents can search.
@@ -275,7 +296,7 @@ This is an early warning, not proof. {a.decided_by} checked the cases before thi
 
     def trail(self, thread: str) -> list[dict]:
         """The auditor reads the decision trail back from the shared memory."""
-        return self.desk("auditor").call("conversation_get", DISTRICT, conversation_id=thread, include_messages=True)["messages"]
+        return self.desk("auditor").call("conversation_get", DISTRICT, conversation_id=thread, include_messages=True, owner="watcher")["messages"]
 
     def try_to_open(self, agent: str, pack: str) -> str:
         """Show that an agent cannot open a datapack that is not on its list."""

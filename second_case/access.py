@@ -37,12 +37,16 @@ class Packs:
 
     def __init__(self, meko, prefix: str = "second-case-"):
         self.meko, self.prefix, self.ids = meko, prefix, {}
+        self.session = ""  # added to conversation names, to keep one replay apart from another
+        self.desks: dict[tuple, str] = {}  # each agent's standing conversation in a datapack
 
     def id(self, name: str) -> str:
         if name not in self.ids:
             full = self.prefix + name
-            found = [d for d in self.meko.call("datapack_search", name=full)["datapacks"] if d["datapack_name"] == full]
-            self.ids[name] = (found[0] if found else self.meko.call("datapack_create", name=full))["datapack_id"]
+            # Meko files every call under a conversation, also the ones that look for a datapack.
+            setup = self.meko.call("conversation_create", agent_id="setup", session_id="second-case-setup", title="Second Case: setting up")["id"]
+            found = [d for d in self.meko.call("datapack_search", name=full, conversation_id=setup)["datapacks"] if d["datapack_name"] == full]
+            self.ids[name] = (found[0] if found else self.meko.call("datapack_create", name=full, conversation_id=setup))["datapack_id"]
         return self.ids[name]
 
 
@@ -69,10 +73,29 @@ class Desk:
             raise NotAllowed(f"{self.agent} may not {use} {pack}")
         if isinstance(args.get("metadata"), dict):
             args["metadata"] = json.dumps(args["metadata"], ensure_ascii=False)
-        return self.packs.meko.call(tool, datapack_id=self.packs.id(pack), agent_id=self.agent, **args)
+        # Meko lets only a conversation's own agent open it, so a reader names the owner.
+        owner = args.pop("owner", self.agent)
+        if tool != "conversation_create" and not args.get("conversation_id"):
+            args["conversation_id"] = self._standing(pack)
+        return self.packs.meko.call(tool, datapack_id=self.packs.id(pack), agent_id=owner, **args)
+
+    def upload(self, pack: str, filename: str, content: bytes) -> str:
+        if not self.may(pack, "write"):
+            self.refusals.append({"agent": self.agent, "pack": pack, "tool": "upload"})
+            raise NotAllowed(f"{self.agent} may not write {pack}")
+        return self.packs.meko.upload(filename, content, self.packs.id(pack), self._standing(pack), self.agent)
+
+    def _standing(self, pack: str) -> str:
+        key = (self.agent, self.hospital, pack)
+        if key not in self.packs.desks:
+            session = "-".join(filter(None, ("desk", self.agent, self.hospital))) + self.packs.session
+            made = self.packs.meko.call("conversation_create", datapack_id=self.packs.id(pack), agent_id=self.agent, session_id=session, title=f"{self.agent.replace('_', ' ')} at work")
+            self.packs.desks[key] = made["id"]
+        return self.packs.desks[key]
 
     def thread(self, pack: str, session: str, title: str) -> str:
-        return self.call("conversation_create", pack, session_id=session, title=title)["id"]
+        """This agent's own conversation about one thing. The same session gives the same one."""
+        return self.call("conversation_create", pack, session_id=f"{self.agent}-{session}{self.packs.session}", title=title)["id"]
 
     def write_turn(self, pack: str, thread: str, asked: str, did: str, why: str, steps: list[str], facts: dict) -> None:
         """Keep one step of the decision trail: what was asked, done, why, and on what."""
