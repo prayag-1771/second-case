@@ -1,5 +1,6 @@
 // Builds the board (ui/) and the desk (ui/desk/) into web/. The built files stay in the repository, so
-// running Second Case needs only Python. Usage: node ui/build.mjs [--watch]
+// running Second Case needs only Python. vercel.json is for the public copy: the pages there, and the
+// server on Render. Usage: node ui/build.mjs [--watch]
 import { cp, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,7 +22,7 @@ const LICENCES = { "archivo.txt": "@fontsource-variable/archivo", "kalam.txt": "
 await rm(OUT, { recursive: true, force: true });
 await Promise.all(["fonts", "desk"].map((folder) => mkdir(path.join(OUT, folder), { recursive: true })));
 await Promise.all([
-  ...["index.html", "favicon.svg", "desk/index.html"].map((file) => cp(path.join(HERE, file), path.join(OUT, file))),
+  ...["index.html", "favicon.svg", "vercel.json", "desk/index.html"].map((file) => cp(path.join(HERE, file), path.join(OUT, file))),
   ...Object.entries(FONTS).map(([name, from]) => cp(path.join(PACKAGES, from), path.join(OUT, "fonts", name))),
   ...Object.entries(LICENCES).map(([name, from]) => cp(path.join(PACKAGES, from, "LICENSE"), path.join(OUT, "fonts", name))),
 ]);

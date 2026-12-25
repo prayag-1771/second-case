@@ -2,6 +2,8 @@
 
 **The first case is a mystery. The second case should be an alarm.**
 
+**Try it: [second-case.vercel.app](https://second-case.vercel.app)**
+
 In September 2025, a contaminated cough syrup in Chhindwara, India gave children kidney failure. It was about a month before the syrup was stopped. One sick child looks like bad luck. The pattern only shows when a few cases are seen together, and the children may be at different hospitals.
 
 Second Case gives each hospital a team of agents that share one governed memory. Patient notes stay inside the hospital. Only an anonymous signal goes out: the sign, the medicine, the batch and the day. When a second similar case appears at another hospital, a doctor is called.
@@ -75,6 +77,8 @@ python -m second_case.app
 ```
 
 Open http://127.0.0.1:8200/ for the board, where the replay starts by itself, or http://127.0.0.1:8200/desk/ to use the desk. "Fill in 8 days" on the desk brings you straight to the first alarm. Every visitor gets their own district, shared by both pages. With no settings, it runs on a small stand-in for Meko that follows the same rules, so you can try it at once.
+
+The public copy keeps its pages on Vercel (`ui/vercel.json`) and its server on Render's free plan. That server is too small for Meko, so the public copy uses the stand-in. It also sleeps when nobody visits, and the first visit after that waits about a minute.
 
 **With Meko.** Copy `.env.example` to `.env`, then either:
 

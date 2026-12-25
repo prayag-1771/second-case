@@ -114,7 +114,7 @@ def _words(text: str) -> list[str]:
 class LocalMeko:
     """The stand-in. Keeps everything in memory, and in one JSON file when given a path."""
 
-    name = "Local stand-in for Meko"
+    name = "a stand-in for Meko"
 
     def __init__(self, path: Path | None = None):
         self.path = path

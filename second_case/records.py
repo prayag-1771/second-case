@@ -40,7 +40,7 @@ class Records:
 
     @property
     def kind(self) -> str:
-        return "Postgres in the datapack" if self.postgres else "SQLite on this computer"
+        return "Postgres in the datapack" if self.postgres else "SQLite"
 
     def run(self, sql: str, args: tuple = ()) -> list[tuple]:
         with self.lock:

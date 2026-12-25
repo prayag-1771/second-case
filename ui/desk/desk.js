@@ -1,6 +1,6 @@
 // The desk: the tool itself. A hospital writes notes and answers its agents here, and the
 // district's doctor decides the alarms. The board at / shows the same patients as a story.
-import { api, EMPTY, wake } from "../api.js";
+import { api, EMPTY, runsOn, wake } from "../api.js";
 import { $, el } from "../dom.js";
 import { crossed, inked } from "../ink.js";
 
@@ -328,7 +328,9 @@ function render() {
   $("doctor").hidden = seat !== DOCTOR;
   (seat === DOCTOR ? doctor : hospital)();
   document.title = `${$("title").textContent} | Second Case`;
-  $("setup").textContent = view === EMPTY ? "" : `Memory: ${view.memory}. Exact counts: ${view.records}. Notes read by ${view.model ? `${view.model} and rules` : "rules, no model is set up"}. ${view.calls.total.toLocaleString("en-IN")} calls to the shared memory so far.`;
+  if (view !== EMPTY) {
+    $("setup").replaceChildren(`${many(view.calls.total, "call")} to the shared memory so far. `, ...runsOn(view));
+  }
   history.replaceState(null, "", `?at=${seat}${seat === DOCTOR && chosen ? `&alarm=${chosen}` : ""}`);
 }
 

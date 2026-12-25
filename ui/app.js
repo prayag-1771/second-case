@@ -1,7 +1,7 @@
 // The board page: plays the replay, and changes the words and the board with it. The tool itself is
 // the desk, in desk/. Both show the same replay.
 import { gsap } from "gsap";
-import { api, EMPTY, wake } from "./api.js";
+import { api, EMPTY, runsOn, wake } from "./api.js";
 import { Board } from "./board.js";
 import { Calendar } from "./calendar.js";
 import { $, el } from "./dom.js";
@@ -160,7 +160,7 @@ async function render() {
     $("steps").dataset.key = key;
     api(`/alarms/${alarm.id}/trail`).then((steps) => $("steps").replaceChildren(...trail(view, steps)));
   }
-  $("setup").textContent = `Memory: ${view.memory}. Exact counts: ${view.records}. Notes read by ${view.model ? `${view.model} and rules` : "rules, no model is set up"}.`;
+  $("setup").replaceChildren(...runsOn(view));
 }
 
 // What can happen -------------------------------------------------------------------------

@@ -1,5 +1,6 @@
 // Talking to the server. Both pages share the visitor's replay, which a cookie remembers.
 import { hospitals, last_day } from "../data/district.json";
+import { el } from "./dom.js";
 
 /** A district without patients, as the server describes it. The pages draw this while the server wakes. */
 export const EMPTY = { day: 0, lastDay: last_day, nextDay: 1, hospitals, cases: [], visits: [], alarms: [], patients: 0 };
@@ -35,3 +36,10 @@ export async function wake(path, slow) {
     clearTimeout(late);
   }
 }
+
+/** What this copy runs on. The public one uses the stand-in, so it also shows the way to the real thing. */
+export const runsOn = (view) => {
+  const real = view.memory === "Meko";
+  return [`Memory: ${view.memory}${real ? "" : " that follows the same rules, so this copy needs no key"}. Exact counts: ${view.records}. Notes read by ${view.model ? `${view.model} and rules` : "rules, no model is set up"}. `,
+    real ? "" : el("a", { href: "https://github.com/prayag-1771/second-case/blob/main/docs/how-it-uses-meko.md" }, "See it on a real Meko server")];
+};
