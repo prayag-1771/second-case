@@ -1,7 +1,7 @@
 // The board page: plays the replay, and changes the words and the board with it. The tool itself is
 // the desk, in desk/. Both show the same replay.
 import { gsap } from "gsap";
-import { api } from "./api.js";
+import { api, EMPTY, wake } from "./api.js";
 import { Board } from "./board.js";
 import { Calendar } from "./calendar.js";
 import { $, el } from "./dom.js";
@@ -262,7 +262,11 @@ if (!still) {
 openBottle($("bottle"), { still }).then((made) => { bottle = made; if (view) { render(); } });
 
 await act(async () => {
-  const first = await api(at("/state"));
+  const first = await wake(at("/state"), (text) => {
+    board.show(EMPTY);
+    calendar.show(EMPTY.day);
+    $("subline").textContent = text;
+  });
   await document.fonts.ready;
   await show(first);
 });

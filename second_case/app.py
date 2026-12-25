@@ -187,6 +187,14 @@ def create_app() -> FastAPI:
             raise HTTPException(404, "Unknown viewer")
         return name
 
+    @app.middleware("http")
+    async def never_kept(request: Request, call_next):
+        """Every answer belongs to one visitor, so nothing on the way may keep a copy."""
+        reply = await call_next(request)
+        if request.url.path.startswith("/api/"):
+            reply.headers["Cache-Control"] = "no-store"
+        return reply
+
     @app.exception_handler(MekoError)
     async def memory_failed(_, error):
         return JSONResponse({"detail": f"The shared memory did not answer. {error}"}, 502)

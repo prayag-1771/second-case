@@ -218,6 +218,8 @@ def test_visitors_do_not_see_or_count_each_others_cases():
     for _ in range(9):
         one.post("/api/next", json={})
     assert one.get("/api/state").json()["patients"] == 9 and two.get("/api/state").json()["patients"] == 0
+    # Nothing between the server and the browser may keep an answer and hand it to somebody else.
+    assert one.get("/api/state").headers["cache-control"] == "no-store"
     # Two visitors each bring one matching case. That must not add up to a second case.
     for web, hospital in ((one, "asha"), (two, "devli")):
         web.post("/api/restart", json={})

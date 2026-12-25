@@ -1,6 +1,6 @@
 // The desk: the tool itself. A hospital writes notes and answers its agents here, and the
 // district's doctor decides the alarms. The board at / shows the same patients as a story.
-import { api } from "../api.js";
+import { api, EMPTY, wake } from "../api.js";
 import { $, el } from "../dom.js";
 import { crossed, inked } from "../ink.js";
 
@@ -63,6 +63,7 @@ async function act(work, button, meanwhile) {
   }
   document.body.classList.add("busy");
   try {
+    await ready;
     await work();
   } catch (error) {
     if (error.gone) {
@@ -327,7 +328,7 @@ function render() {
   $("doctor").hidden = seat !== DOCTOR;
   (seat === DOCTOR ? doctor : hospital)();
   document.title = `${$("title").textContent} | Second Case`;
-  $("setup").textContent = `Memory: ${view.memory}. Exact counts: ${view.records}. Notes read by ${view.model ? `${view.model} and rules` : "rules, no model is set up"}. ${view.calls.total.toLocaleString("en-IN")} calls to the shared memory so far.`;
+  $("setup").textContent = view === EMPTY ? "" : `Memory: ${view.memory}. Exact counts: ${view.records}. Notes read by ${view.model ? `${view.model} and rules` : "rules, no model is set up"}. ${view.calls.total.toLocaleString("en-IN")} calls to the shared memory so far.`;
   history.replaceState(null, "", `?at=${seat}${seat === DOCTOR && chosen ? `&alarm=${chosen}` : ""}`);
 }
 
@@ -423,13 +424,18 @@ $("find-signals").addEventListener("input", signals);
 // The board may have moved the same replay on in another tab.
 document.addEventListener("visibilitychange", () => !document.hidden && view && act(async () => show(await api(at("/state")))));
 
-await act(async () => {
-  view = await api("/state");
-  if (seat !== DOCTOR && !view.hospitals[seat]) {
-    seat = DOCTOR;
-  }
-  $("seat").replaceChildren(el("option", { value: DOCTOR }, "The district doctor"), ...Object.entries(view.hospitals).map(([id, words]) => el("option", { value: id }, words)));
-  $("sign").replaceChildren(el("option", { value: "" }, "None"), ...Object.entries(view.signs).map(([id, words]) => el("option", { value: id }, upper(words))));
-  $("medicine").replaceChildren(el("option", { value: "" }, "Not named in the note"), ...view.medicines.map((m) => el("option", { value: m }, m)));
-  show(seat === DOCTOR ? view : await api(at("/state")));
+if (!EMPTY.hospitals[seat]) {
+  seat = DOCTOR;
+}
+$("seat").replaceChildren(el("option", { value: DOCTOR }, "The district doctor"), ...Object.entries(EMPTY.hospitals).map(([id, words]) => el("option", { value: id }, words)));
+$("seat").value = seat;
+
+/** The first answer of the server. Whatever is pressed before it comes waits for it. */
+const ready = wake(at("/state"), (text) => { show(EMPTY); say(text); }).then((first) => {
+  $("sign").replaceChildren(el("option", { value: "" }, "None"), ...Object.entries(first.signs).map(([id, words]) => el("option", { value: id }, upper(words))));
+  $("medicine").replaceChildren(el("option", { value: "" }, "Not named in the note"), ...first.medicines.map((m) => el("option", { value: m }, m)));
+  $("seat").disabled = false;
+  show(first);
+  say("");
 });
+ready.catch((error) => say(error.message));
