@@ -42,13 +42,16 @@ class Desk:
             replay = secrets.token_hex(3).upper()
             self.records = self.desks.records.of(replay)
             self.district = District(self.desks.meko or LocalMeko(), self.records, DATA["hospitals"], self.desks.model, replay=replay)
-            self.district.teach("guide.md", (ROOT / "data/guide.md").read_bytes())
+            if self.desks.meko:
+                self.district.packs.ids = self.desks.packs  # the same datapacks for everyone, so look them up once
             self.next = 0
             self.day = 0
 
     def admit(self, hospital: str, note: str, day: int):
         if len(self.district.cases) >= MOST_NOTES:
             raise HTTPException(409, "This replay is full. Start again to add more notes.")
+        if not self.district.cases:  # not on opening the page, so a visit that plays nothing asks Meko nothing
+            self.district.teach("guide.md", (ROOT / "data/guide.md").read_bytes())
         self.day = max(self.day, day)
         self.district.admit(hospital, note, self.day)
 
@@ -58,7 +61,8 @@ class Desk:
 
 
 class Desks:
-    """Every visitor gets a replay of their own. The ones nobody has used for longest are let go."""
+    """Every visitor gets a replay of their own. When there are too many, one that nobody has started
+    is let go first, then the one that nobody has used for longest."""
 
     def __init__(self, most: int = 50):
         key = os.environ.get("MEKO_API_KEY", "")
@@ -66,16 +70,25 @@ class Desks:
         self.model = Model.from_env()
         self.records = Records(os.environ.get("DATABASE_URL", ""))
         self.records.stock(DATA["deliveries"])
+        self.packs: dict[str, str] = {}
         self.most, self.lock, self.open = most, threading.Lock(), OrderedDict()
 
-    def of(self, visitor: str) -> Desk:
+    def find(self, visitor: str) -> Desk | None:
         with self.lock:
-            if visitor not in self.open:
-                self.open[visitor] = Desk(self)
-                while len(self.open) > self.most:
-                    self.open.popitem(last=False)[1].leave()
-            self.open.move_to_end(visitor)
-            return self.open[visitor]
+            if visitor in self.open:
+                self.open.move_to_end(visitor)
+            return self.open.get(visitor)
+
+    def new(self) -> tuple[str, Desk]:
+        visitor, desk, gone = secrets.token_urlsafe(18), Desk(self), []
+        with self.lock:
+            while len(self.open) >= self.most:
+                unused = next((v for v, d in self.open.items() if not d.district.cases), None)
+                gone.append(self.open.pop(unused or next(iter(self.open))))
+            self.open[visitor] = desk
+        for old in gone:
+            old.leave()
+        return visitor, desk
 
 
 def state(desk: Desk, viewer: str) -> dict:
@@ -129,14 +142,27 @@ class Try(BaseModel):
     pack: str
 
 
-def mine(request: Request, response: Response) -> Desk:
+def mine(request: Request) -> Desk:
     """The visitor's own desk, remembered by a cookie that says nothing about them."""
-    visitor = request.cookies.get("replay") or secrets.token_urlsafe(18)
+    desk = request.app.state.desks.find(request.cookies.get("replay", ""))
+    if desk is None:
+        raise HTTPException(410, "Your replay was put away after a long break. This is a new one.")
+    return desk
+
+
+def mine_or_new(request: Request, response: Response) -> Desk:
+    """Only opening the page or starting again makes a desk, so a program without a cookie cannot
+    push out the replays that people are using."""
+    desks, visitor = request.app.state.desks, request.cookies.get("replay", "")
+    desk = desks.find(visitor)
+    if desk is None:
+        visitor, desk = desks.new()
     response.set_cookie("replay", visitor, max_age=6 * 3600, httponly=True, samesite="lax")
-    return request.app.state.desks.of(visitor)
+    return desk
 
 
 MyDesk = Annotated[Desk, Depends(mine)]
+MyDeskOrNew = Annotated[Desk, Depends(mine_or_new)]
 
 
 def create_app() -> FastAPI:
@@ -157,7 +183,7 @@ def create_app() -> FastAPI:
         return {"ok": True, "memory": desks.meko.name if desks.meko else LocalMeko.name}
 
     @app.get("/api/state")
-    def read(desk: MyDesk, viewer_name: str = DOCTOR):
+    def read(desk: MyDeskOrNew, viewer_name: str = DOCTOR):
         return state(desk, viewer(viewer_name))
 
     @app.post("/api/next")
@@ -171,7 +197,7 @@ def create_app() -> FastAPI:
             return state(desk, viewer(viewer_name))
 
     @app.post("/api/restart")
-    def restart(desk: MyDesk, viewer_name: str = DOCTOR):
+    def restart(desk: MyDeskOrNew, viewer_name: str = DOCTOR):
         desk.restart()
         return state(desk, viewer(viewer_name))
 

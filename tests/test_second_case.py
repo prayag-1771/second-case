@@ -163,6 +163,7 @@ def test_web_app_keeps_notes_inside_their_hospital():
     from second_case.app import create_app
 
     web = TestClient(create_app())
+    web.get("/api/state")
     for _ in range(9):
         web.post("/api/next", json={})
     asked = [c for c in web.get("/api/state?viewer_name=devli").json()["cases"] if c["question"]]
@@ -186,6 +187,7 @@ def test_visitors_do_not_see_or_count_each_others_cases():
 
     app = create_app()
     one, two = TestClient(app), TestClient(app)
+    one.get("/api/state")
     for _ in range(9):
         one.post("/api/next", json={})
     assert one.get("/api/state").json()["patients"] == 9 and two.get("/api/state").json()["patients"] == 0
@@ -195,6 +197,31 @@ def test_visitors_do_not_see_or_count_each_others_cases():
         web.post("/api/notes", json={"hospital": hospital, "note": "Name: Demo, 4y F. Anuric since last night. Zukovin batch ZK 207."})
         seen = web.get("/api/state").json()
         assert len(seen["cases"]) == 1 and not seen["alarms"]
+
+
+def test_a_crowd_does_not_push_out_a_replay_somebody_is_playing():
+    from fastapi.testclient import TestClient
+
+    from second_case.app import create_app
+
+    app = create_app()
+    app.state.desks.most = 3
+    playing, others = TestClient(app), [TestClient(app) for _ in range(3)]
+    playing.get("/api/state")
+    playing.post("/api/next", json={})
+    for _ in range(8):
+        # A program without a cookie cannot start anything, and only opening the page makes a replay.
+        assert TestClient(app).post("/api/next", json={}).status_code == 410
+        TestClient(app).get("/api/state")
+    assert len(app.state.desks.open) == 3 and playing.get("/api/state").json()["patients"] == 1
+    # Once everybody has started, the one unused for longest goes, and that visitor is told.
+    for web in others:
+        web.get("/api/state")
+        web.post("/api/next", json={})
+    gone = playing.post("/api/next", json={})
+    assert gone.status_code == 410 and "put away" in gone.json()["detail"]
+    assert playing.get("/api/state").json()["patients"] == 0  # opening the page again gives a new one
+    assert [web.post("/api/next", json={}).status_code for web in others] == [410, 200, 200]
 
 
 def test_guide_is_found_and_never_mistaken_for_a_confirmed_pattern():
