@@ -99,14 +99,23 @@ python -m pytest tests
 
 ## What the tests show
 
-**Sharing against not sharing.** 400 simulated districts with 12 hospitals and one bad product:
+**Sharing against not sharing.** 400 simulated districts with 12 hospitals and one bad medicine. When is a doctor called about the right one?
 
-| | Outbreaks noticed |
-|---|---|
-| Each hospital alone | 171 of 400 |
-| Hospitals sharing signals | 397 of 400 |
+| Rule | Median | Nine in ten districts | False calls a year |
+|---|---|---|---|
+| **Similar cases at two hospitals** (what the app does) | **patient 4** | by patient 6 | 4.4 |
+| Similar cases at three hospitals (after a doctor turned an alarm down) | patient 6 | by patient 10 | 0.5 |
+| Each hospital alone, two similar cases of its own | patient 8 | by patient 14 | 0.7 |
 
-With the rule "similar cases at two hospitals", the warning comes at a median of three patients, with about four false calls a year in each simulated district. The rates are assumptions, listed in `research/`.
+Sharing calls early and pays for it with about four false calls a year, and a doctor checks each one. It helps more in a larger district:
+
+| Hospitals | Sharing | Each hospital alone |
+|---|---|---|
+| 4 | patient 4 | patient 5 |
+| 12 | patient 4 | patient 8 |
+| 40 | patient 3 | patient 12 |
+
+The rates in the simulation are assumptions, listed in `research/second_case.py`. Batch numbers, which the app also compares, are left out. `python research/rules.py` repeats it in about ten seconds.
 
 **Reading notes.** 14 fresh notes written after the rules, read by a small free model (Gemma, on a laptop):
 

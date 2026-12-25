@@ -27,6 +27,7 @@ RULES = {
     "auditor": {DISTRICT: {"read"}},
 }
 WRITES = ("add", "create", "put", "promote", "update", "track")
+UPLOAD = "knowledgebase_upload_document"
 
 
 class NotAllowed(PermissionError):
@@ -100,9 +101,9 @@ class Desk:
 
     def upload(self, pack: str, filename: str, content: bytes) -> str:
         if not self.may(pack, "write"):
-            self._refuse(pack, "write", "file_upload")
+            self._refuse(pack, "write", UPLOAD)
         packs, thread = self.packs, self._standing(pack)
-        return packs.run(self.agent, pack, "file_upload", lambda: packs.meko.upload(filename, content, packs.id(pack), thread, self.agent))
+        return packs.run(self.agent, pack, UPLOAD, lambda: packs.meko.upload(filename, content, packs.id(pack), thread, self.agent))
 
     def _standing(self, pack: str) -> str:
         key = (self.agent, self.hospital, pack)
