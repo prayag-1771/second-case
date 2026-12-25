@@ -6,9 +6,11 @@ In September 2025, a contaminated cough syrup in Chhindwara, India gave children
 
 Second Case gives each hospital a team of agents that share one governed memory. Patient notes stay inside the hospital. Only an anonymous signal goes out: the sign, the medicine, the batch and the day. When a second similar case appears at another hospital, a doctor is called.
 
-![The case board: five matching cases at four hospitals joined by a red thread](docs/board.png)
+![The case board on day 8: two matching cases at two hospitals, joined by a red thread, and a doctor is called](docs/board.webp)
 
 In the replay, a doctor is called on day 8, at the second sick child. Each hospital alone notices nothing in 24 days.
+
+![What stays and what leaves: the note with the name and phone crossed out stays at the hospital, and only five fixed fields go to the district](docs/signal.webp)
 
 ## The agents
 
@@ -55,7 +57,7 @@ pip install -r requirements.txt
 python -m second_case.app
 ```
 
-Open http://127.0.0.1:8200/ and press "Play to the next alarm". With no settings, it runs on a small stand-in for Meko that follows the same rules, so you can try it at once.
+Open http://127.0.0.1:8200/. The replay starts by itself, and every visitor gets their own. Try a note of your own too: choose a hospital at the top right. With no settings, it runs on a small stand-in for Meko that follows the same rules, so you can try it at once.
 
 **With Meko.** Copy `.env.example` to `.env`, then either:
 
@@ -70,7 +72,9 @@ Open http://127.0.0.1:8200/ and press "Play to the next alarm". With no settings
 python -m pytest tests
 ```
 
-17 tests. One plays the whole story on a real Meko server, and is skipped if none is set.
+19 tests. One plays the whole story on a real Meko server, and is skipped if none is set.
+
+**To change the page.** Its source is in `ui/` and the built page is in `web/`, so you need Node 22 only for this: `npm install`, then `npm run build`. It uses GSAP for movement and three.js for the bottle. Without a graphics card the bottle is a drawing, and with reduced motion switched on nothing moves.
 
 ## What the tests show
 
@@ -108,4 +112,4 @@ A false sign at one hospital does not call a doctor by itself. Run it with `pyth
 
 ## License
 
-MIT
+MIT for our code. The built page also contains three.js (MIT), GSAP ([its own free license](https://gsap.com/standard-license)) and the fonts Archivo, Kalam and Courier Prime (SIL Open Font License, texts in `web/fonts/`).

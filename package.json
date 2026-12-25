@@ -1,0 +1,24 @@
+{
+  "name": "second-case-ui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The case board's page. Its built files are already in web/, so you only need this to change the page.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node ui/build.mjs",
+    "watch": "node ui/build.mjs --watch"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.2.8",
+    "@fontsource/courier-prime": "^5.2.8",
+    "@fontsource/kalam": "^5.2.8",
+    "gsap": "3.15.1",
+    "three": "0.188.0"
+  }
+}

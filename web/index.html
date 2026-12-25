@@ -4,58 +4,96 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Second Case</title>
-  <meta name="description" content="Hospitals' agents share anonymous signals, so the second similar case anywhere calls a doctor.">
+  <meta name="description" content="Four hospitals' agents share one governed memory, so the second similar case anywhere calls a doctor. Patient notes never leave their hospital.">
+  <meta property="og:title" content="Second Case">
+  <meta property="og:description" content="The first case is a mystery. The second should be an alarm.">
+  <meta name="theme-color" content="#d3e6da">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <header>
-    <div class="title">
-      <h1>Second Case</h1>
-      <p>The first case is a mystery. The second case should be an alarm.</p>
-    </div>
-    <label class="viewer">You are at
-      <select id="viewer"></select>
-    </label>
-  </header>
-
+  <a class="skip" href="#headline">Skip to the case</a>
   <main>
-    <section class="now" aria-live="polite">
-      <div>
-        <p id="day" class="day"></p>
-        <h2 id="headline">Loading…</h2>
-        <p id="subline"></p>
+    <section class="wall" id="wall" data-state="quiet" aria-label="The case board">
+      <div class="beam" aria-hidden="true"></div>
+      <div class="dado" aria-hidden="true"></div>
+      <header class="top">
+        <h1>Second Case</h1>
+        <label class="place" for="viewer"><span>You are at</span><select id="viewer"></select></label>
+      </header>
+      <div class="things">
+        <div class="calendar" id="calendar" role="img" aria-label="Day 1"></div>
+        <div class="bottle" id="bottle" role="img" aria-label="A brown medicine bottle. The label shows what the agents know."></div>
       </div>
-      <div class="steps">
-        <button type="button" id="next" class="main">Next patient</button>
-        <button type="button" id="play">Play to the next alarm</button>
-        <button type="button" id="restart" class="plain">Start again</button>
+      <div class="words">
+        <div aria-live="polite">
+          <h2 id="headline" class="long">The first case is a mystery. The second should be an alarm.</h2>
+          <p id="subline">Four hospitals share one memory. Watch their agents catch a bad cough syrup at the second sick child.</p>
+        </div>
+        <div class="act" id="act"></div>
+      </div>
+      <figure class="board" id="board">
+        <div class="lamp" aria-hidden="true"><i></i></div>
+        <div class="felt" id="felt"></div>
+        <figcaption class="tracks" id="tracks"></figcaption>
+      </figure>
+      <div class="calls" aria-label="Calls to the shared memory">
+        <p id="calls-sum"></p>
+        <ol id="calls"></ol>
       </div>
     </section>
 
-    <section aria-labelledby="board-title">
-      <h2 id="board-title" class="hidden">Case board</h2>
-      <div class="board-scroll"><div id="board" class="board"></div></div>
-      <div class="compare" id="compare"></div>
+    <section class="desk" id="desk" aria-label="The desk"></section>
+
+    <section class="leaves" id="leaves" aria-labelledby="leaves-title">
+      <div class="head">
+        <h2 id="leaves-title">The note stays. <span>Only the signal leaves.</span></h2>
+        <p>Inside each hospital, agents cross out who the patient is and read the rest. What goes out is a small form with fixed fields, so no words from the note can slip into it.</p>
+      </div>
+      <div class="passage">
+        <div class="note"><p class="hand" id="sample"></p><p>Stays at Civil Hospital, Neemgarh</p></div>
+        <div class="gate" aria-hidden="true"><i></i></div>
+        <div class="signal" id="signal">
+          <h3>Signal to the district</h3>
+          <dl>
+            <div><dt>Sign</dt><dd>almost no urine</dd></div>
+            <div><dt>Patient</dt><dd>under 5</dd></div>
+            <div><dt>Medicine</dt><dd>Zukovin</dd></div>
+            <div><dt>Batch</dt><dd>ZK207</dd></div>
+            <div><dt>Day</dt><dd>4</dd></div>
+          </dl>
+          <p>Sealed with the hospital's own key. A signal with a wrong seal is ignored.</p>
+        </div>
+      </div>
     </section>
 
-    <div class="columns">
-      <section id="left" aria-label="Your work"></section>
-      <section id="right" aria-label="Decision trail"></section>
-    </div>
-
-    <section class="access" aria-labelledby="access-title">
-      <h2 id="access-title">Who can open what</h2>
-      <p>Every access level is its own datapack. Press a closed box to try it.</p>
-      <div class="table"><table id="access"></table></div>
-      <p id="access-note" class="note" role="status"></p>
+    <section class="trail" id="trail" aria-labelledby="trail-title">
+      <div class="head">
+        <h2 id="trail-title">Why did it call?</h2>
+        <p>The auditor reads every step back from the shared memory: what counted, what was left out, and why.</p>
+      </div>
+      <ol id="steps"></ol>
     </section>
+
+    <section class="lockers" aria-labelledby="lockers-title">
+      <div class="head">
+        <h2 id="lockers-title">Five agents, and what each can open</h2>
+        <p>Every hospital's notes are a separate datapack, and so are the district's signals. Pull a closed door to try it.</p>
+        <p id="refusal" class="refusal" role="status"></p>
+      </div>
+      <div class="scroll"><table id="access"></table></div>
+    </section>
+
+    <section class="proof" id="proof" aria-labelledby="proof-title"></section>
   </main>
 
   <footer>
     <p id="setup"></p>
-    <p>Every patient, hospital, shop and medicine here is invented. This is not a medical device.</p>
+    <p>Every patient, hospital, shop and medicine here is invented. This is not a medical device and must not be used to treat anyone.</p>
+    <p><a href="https://github.com/prayag-1771/second-case">Read the code on GitHub</a></p>
   </footer>
+  <dialog id="case" aria-labelledby="case-title"></dialog>
 </body>
 </html>
