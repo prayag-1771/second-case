@@ -7,6 +7,7 @@ are kept, so they can be shown.
 from __future__ import annotations
 
 import json
+import time
 
 from .meko import MekoError
 
@@ -39,6 +40,14 @@ class Packs:
         self.meko, self.prefix, self.ids = meko, prefix, {}
         self.session = ""  # added to conversation names, to keep one replay apart from another
         self.desks: dict[tuple, str] = {}  # each agent's standing conversation in a datapack
+        self.log: list[dict] = []  # every call an agent made to the shared memory, for the page
+
+    def run(self, agent: str, pack: str, tool: str, work):
+        """Do one call and note who made it, on which datapack, and how long it took."""
+        started = time.perf_counter()
+        answer = work()
+        self.log.append({"agent": agent, "pack": pack, "tool": tool, "ms": round((time.perf_counter() - started) * 1000)})
+        return answer
 
     def id(self, name: str) -> str:
         if name not in self.ids:
@@ -77,13 +86,15 @@ class Desk:
         owner = args.pop("owner", self.agent)
         if tool != "conversation_create" and not args.get("conversation_id"):
             args["conversation_id"] = self._standing(pack)
-        return self.packs.meko.call(tool, datapack_id=self.packs.id(pack), agent_id=owner, **args)
+        packs = self.packs
+        return packs.run(self.agent, pack, tool, lambda: packs.meko.call(tool, datapack_id=packs.id(pack), agent_id=owner, **args))
 
     def upload(self, pack: str, filename: str, content: bytes) -> str:
         if not self.may(pack, "write"):
             self.refusals.append({"agent": self.agent, "pack": pack, "tool": "upload"})
             raise NotAllowed(f"{self.agent} may not write {pack}")
-        return self.packs.meko.upload(filename, content, self.packs.id(pack), self._standing(pack), self.agent)
+        packs, thread = self.packs, self._standing(pack)
+        return packs.run(self.agent, pack, "file_upload", lambda: packs.meko.upload(filename, content, packs.id(pack), thread, self.agent))
 
     def _standing(self, pack: str) -> str:
         key = (self.agent, self.hospital, pack)

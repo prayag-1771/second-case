@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import os
 import secrets
+from collections import Counter
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -64,11 +65,13 @@ def state(desk: Desk, viewer: str) -> dict:
         "cases": [s.case for s in a.cases], "hospitals": len({s.hospital for s in a.cases}), "decidedBy": a.decided_by, "why": a.why,
         "letter": a.letter if viewer == DOCTOR else "", "guide": a.guide, "shops": a.shops if viewer == DOCTOR else [],
     } for a in d.alarms.values()]
+    log = d.packs.log
+    calls = {"total": len(log), "tools": dict(Counter(c["tool"] for c in log).most_common()), "last": log[-16:]}
     upcoming = DATA["notes"][desk.next]["day"] if desk.next < len(DATA["notes"]) else None
     return {
         "day": desk.day, "lastDay": DATA["last_day"], "nextDay": upcoming, "hospitals": d.hospitals, "viewer": viewer, "cases": cases,
         "visits": visits, "alarms": alarms, "aloneDay": alone(signals), "patients": len(d.cases),
-        "memory": d.meko.name, "records": d.records.kind, "model": d.model.name if d.model else "", "usage": d.usage, "refused": len(d.refusals),
+        "memory": d.meko.name, "records": d.records.kind, "model": d.model.name if d.model else "", "usage": d.usage, "refused": len(d.refusals), "calls": calls,
     }
 
 
