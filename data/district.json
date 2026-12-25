@@ -1,0 +1,250 @@
+{
+ "about": "An invented district. No real person, hospital, shop or medicine.",
+ "last_day": 24,
+ "hospitals": {
+  "civil": "Civil Hospital, Neemgarh",
+  "asha": "Asha Children's Clinic",
+  "devli": "Devli Health Centre",
+  "sanj": "Sanjeevani Hospital"
+ },
+ "notes": [
+  {
+   "day": 1,
+   "hospital": "asha",
+   "note": "Name: Kabir Demo, 6y M, ph 99999 00011. Cough and cold 3 days, chest clear. Tuvelix DX 5 ml TDS. Review if fever.",
+   "sign": "",
+   "medicine": "Tuvelix DX",
+   "batch": ""
+  },
+  {
+   "day": 1,
+   "hospital": "civil",
+   "note": "Name: Meera Demo, 34y F. Loose motions since morning, thoda kam peshab but improved after ORS. No medicine taken.",
+   "sign": "",
+   "medicine": "",
+   "batch": ""
+  },
+  {
+   "day": 2,
+   "hospital": "devli",
+   "note": "Name: Ishaan Demo, 3y M. Bukhar aur khansi. Febzano 5 ml diya. Urine o/p adequate.",
+   "sign": "",
+   "medicine": "Febzano",
+   "batch": ""
+  },
+  {
+   "day": 3,
+   "hospital": "sanj",
+   "note": "Name: Farhan Demo, 61y M. Known CKD on dialysis since 2023, reduced urine as before. Routine visit.",
+   "sign": "",
+   "medicine": "",
+   "batch": ""
+  },
+  {
+   "day": 4,
+   "hospital": "civil",
+   "note": "Name: Tara Demo, 4y F, ph 99999 00012. Fever 3 days ago, now vomiting. Nil urine output since yesterday morning, puffy face. Mother gave zukovinn syrup, batch ZK-207, from local shop.",
+   "sign": "kidney",
+   "medicine": "Zukovin",
+   "batch": "ZK207"
+  },
+  {
+   "day": 5,
+   "hospital": "asha",
+   "note": "Name: Riya Demo, 7y F. Cough+cold, Brompira 5 ml. Passing urine normally.",
+   "sign": "",
+   "medicine": "Brompira",
+   "batch": ""
+  },
+  {
+   "day": 6,
+   "hospital": "devli",
+   "note": "Name: Sunil Demo, 45y M. Back pain after lifting. Creat 1.1. Rest advised.",
+   "sign": "",
+   "medicine": "",
+   "batch": ""
+  },
+  {
+   "day": 7,
+   "hospital": "sanj",
+   "note": "Name: Zoya Demo, 5y F. Khansi, Zukovin se aaram hai. Peshab theek. Follow up not needed.",
+   "sign": "",
+   "medicine": "Zukovin",
+   "batch": ""
+  },
+  {
+   "day": 8,
+   "hospital": "devli",
+   "note": "Name: Arjun Demo, 3y M, Reg no 4471. Bachhe ne kal se susu nahi kiya, ulti ho rahi hai, sust hai. Khansi ki dawa pi thi, naam yaad nahi.",
+   "sign": "kidney",
+   "medicine": "",
+   "batch": ""
+  },
+  {
+   "day": 9,
+   "hospital": "civil",
+   "note": "Name: Leela Demo, 70y F. Catheter blocked, no urine in bag. Flushed, now draining.",
+   "sign": "",
+   "medicine": "",
+   "batch": ""
+  },
+  {
+   "day": 10,
+   "hospital": "asha",
+   "note": "Name: Dev Demo, 8y M. Ear pain. Febzano for fever. Urine output normal.",
+   "sign": "",
+   "medicine": "Febzano",
+   "batch": ""
+  },
+  {
+   "day": 12,
+   "hospital": "sanj",
+   "note": "Name: Nikhil Demo, 29y M. Fever with body pain, dengue NS1 sent. Drinking well, passing urine well.",
+   "sign": "",
+   "medicine": "",
+   "batch": ""
+  },
+  {
+   "day": 14,
+   "hospital": "asha",
+   "note": "नाम: अनन्या डेमो, बच्ची 4 साल, फोन 99999 00013। दो दिन से पेशाब नहीं हुआ, चेहरे पर सूजन। खांसी के लिए ज़ुकोविन सिरप, बैच ZK 207।",
+   "sign": "kidney",
+   "medicine": "Zukovin",
+   "batch": "ZK207"
+  },
+  {
+   "day": 15,
+   "hospital": "civil",
+   "note": "Name: Omkar Demo, 38y M. Severe dehydration after food poisoning, oliguria. Now passing urine normally after drip.",
+   "sign": "",
+   "medicine": "",
+   "batch": ""
+  },
+  {
+   "day": 16,
+   "hospital": "devli",
+   "note": "Name: Pooja Demo, 6y F. Dry cough. Kolvanta 5 ml BD. No red flags.",
+   "sign": "",
+   "medicine": "Kolvanta",
+   "batch": ""
+  },
+  {
+   "day": 18,
+   "hospital": "sanj",
+   "note": "Name: Vihaan Demo, 2y M, ph 99999 00014. Referred: oliguria, vomiting, creatinine rising 4.8. Took Zukovin (zk-207) x4 days.",
+   "sign": "kidney",
+   "medicine": "Zukovin",
+   "batch": "ZK207"
+  },
+  {
+   "day": 20,
+   "hospital": "asha",
+   "note": "Name: Sana Demo, 9y F. Cold. Tuvelix DX at night. Urine normal.",
+   "sign": "",
+   "medicine": "Tuvelix DX",
+   "batch": ""
+  },
+  {
+   "day": 22,
+   "hospital": "devli",
+   "note": "Name: Harsh Demo, 5y M. Anuric since last night, swelling of face. Zukovin syrup, bottle brought, batch ZK 207.",
+   "sign": "kidney",
+   "medicine": "Zukovin",
+   "batch": "ZK207"
+  },
+  {
+   "day": 24,
+   "hospital": "sanj",
+   "note": "Name: Gita Demo, 52y F. Reduced urine 2 days, on Kolvanta for cough, also painkillers daily for knee.",
+   "sign": "kidney",
+   "medicine": "Kolvanta",
+   "batch": ""
+  }
+ ],
+ "answers": {
+  "8": "Maa bottle le aayi: Zukovin, batch ZK-207"
+ },
+ "deliveries": [
+  {
+   "shop": "Neem Medical",
+   "area": "Bus Stand",
+   "wholesaler": "Sharda Pharma Agency",
+   "medicine": "Zukovin",
+   "batch": "ZK207",
+   "packs": 48,
+   "day": -6
+  },
+  {
+   "shop": "Devli Drug House",
+   "area": "Devli Market",
+   "wholesaler": "Sharda Pharma Agency",
+   "medicine": "Zukovin",
+   "batch": "ZK207",
+   "packs": 36,
+   "day": -5
+  },
+  {
+   "shop": "Station Chemist",
+   "area": "Station Road",
+   "wholesaler": "Sharda Pharma Agency",
+   "medicine": "Zukovin",
+   "batch": "ZK207",
+   "packs": 24,
+   "day": -5
+  },
+  {
+   "shop": "Asha Pharmacy",
+   "area": "Clinic Lane",
+   "wholesaler": "City Wholesale",
+   "medicine": "Zukovin",
+   "batch": "ZK198",
+   "packs": 60,
+   "day": -20
+  },
+  {
+   "shop": "Asha Pharmacy",
+   "area": "Clinic Lane",
+   "wholesaler": "Sharda Pharma Agency",
+   "medicine": "Zukovin",
+   "batch": "ZK207",
+   "packs": 12,
+   "day": -4
+  },
+  {
+   "shop": "Lake Medicos",
+   "area": "Lake Road",
+   "wholesaler": "City Wholesale",
+   "medicine": "Zukovin",
+   "batch": "ZK198",
+   "packs": 40,
+   "day": -22
+  },
+  {
+   "shop": "Neem Medical",
+   "area": "Bus Stand",
+   "wholesaler": "City Wholesale",
+   "medicine": "Tuvelix DX",
+   "batch": "TV311",
+   "packs": 60,
+   "day": -12
+  },
+  {
+   "shop": "Station Chemist",
+   "area": "Station Road",
+   "wholesaler": "City Wholesale",
+   "medicine": "Kolvanta",
+   "batch": "KV120",
+   "packs": 30,
+   "day": -9
+  },
+  {
+   "shop": "Lake Medicos",
+   "area": "Lake Road",
+   "wholesaler": "City Wholesale",
+   "medicine": "Febzano",
+   "batch": "FB410",
+   "packs": 50,
+   "day": -15
+  }
+ ]
+}

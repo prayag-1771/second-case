@@ -1,0 +1,179 @@
+import json
+import re
+from dataclasses import replace
+from pathlib import Path
+
+import httpx
+import pytest
+
+from second_case.access import DISTRICT, Desk, NotAllowed, Packs, notes_of
+from second_case.district import District, alone, judge
+from second_case.meko import LocalMeko, MekoCloud, MekoError
+from second_case.reader import Model, by_rules, find_medicine, read_note
+from second_case.records import Records
+from second_case.signals import Signal, without_identity
+
+DATA = json.loads((Path(__file__).parents[1] / "data/district.json").read_text(encoding="utf-8"))
+
+
+def district(model=None):
+    records = Records()
+    records.stock(DATA["deliveries"])
+    return District(LocalMeko(), records, DATA["hospitals"], model)
+
+
+def play(d, until=99, answers=True):
+    for n in DATA["notes"]:
+        if n["day"] <= until:
+            case = d.admit(n["hospital"], n["note"], n["day"])
+            if answers and case.question and str(n["day"]) in DATA["answers"]:
+                d.answer(case.id, DATA["answers"][str(n["day"])])
+    return d
+
+
+def signal(case, hospital, medicine="Zukovin", day=5, batch="", sign="kidney"):
+    return Signal(case, 1, hospital, sign, "under 5", medicine, batch, day)
+
+
+def test_rules_read_every_invented_note():
+    for n in DATA["notes"]:
+        f = by_rules(without_identity(n["note"]))
+        assert (f.sign, f.medicine, f.batch) == (n["sign"], n["medicine"], n["batch"]), n["note"]
+
+
+def test_first_case_is_quiet_and_second_case_calls_a_doctor():
+    d = play(district(), until=7)
+    assert not d.alarms
+    play_day_8 = [n for n in DATA["notes"] if n["day"] == 8][0]
+    case = d.admit("devli", play_day_8["note"], 8)
+    assert case.question and not d.alarms          # the medicine is not known yet
+    d.answer(case.id, DATA["answers"]["8"])
+    alarm = d.alarms["A1"]
+    assert (alarm.medicine, alarm.level, alarm.day, len(alarm.cases)) == ("Zukovin", "second case", 8, 2)
+
+
+def test_hospitals_alone_never_notice():
+    d = play(district())
+    assert alone([c.signal for c in d.cases.values() if c.signal]) is None
+    assert len(d.alarms["A1"].cases) == 5 and d.alarms["A1"].level == "strong"
+
+
+def test_no_identity_leaves_a_hospital():
+    d = play(district())
+    shared = json.dumps([m for m in d.meko.data["memories"] + d.meko.data["promoted"] if m["pack"] == d.packs.id(DISTRICT)], ensure_ascii=False)
+    kept = json.dumps(d.meko.data, ensure_ascii=False)
+    for n in DATA["notes"]:
+        name = re.match(r"(?:Name|नाम): ([^,]+)", n["note"]).group(1)
+        assert name not in kept
+    assert "99999" not in kept and "4471" not in kept
+    for words in ("syrup", "vomiting", "Maa", "सूजन", "local shop"):
+        assert words not in shared
+
+
+def test_agents_open_only_their_own_datapacks():
+    d = play(district(), until=4)
+    assert "may not read" in d.try_to_open("watcher", notes_of("asha"))
+    packs = Packs(LocalMeko())
+    with pytest.raises(NotAllowed):
+        Desk("note_reader", packs, "asha").call("memory_search", notes_of("civil"), query="x")
+    with pytest.raises(NotAllowed):
+        Desk("signal_sharer", packs, "asha").call("memory_search", DISTRICT, query="x")
+    with pytest.raises(NotAllowed):
+        Desk("auditor", packs).call("memory_add", DISTRICT, text="x")
+    assert d.refusals[-1] == {"agent": "watcher", "pack": "hospital-asha", "tool": "memory_search"}
+
+
+def test_forged_or_changed_signals_do_not_count():
+    d = play(district(), until=4)
+    fake = signal("FAKE", "asha", day=5).sealed(b"not the hospital's key")
+    d.records.keep(fake)
+    assert d.look(fake) is None and not d.alarms
+    d.admit("asha", "4y F, nil urine output, Zukovin batch ZK207", 6)      # a real second case
+    alarm = d.alarms["A1"]
+    assert "FAKE" not in [s.case for s in alarm.cases]
+    assert any("seal" in x["why"] for x in d.trail(alarm.thread)[-1]["metadata"]["left_out"])
+    real = next(c.signal for c in d.cases.values() if c.signal)
+    assert real.genuine(d.keys["civil"]) and not replace(real, medicine="Febzano").genuine(d.keys["civil"])
+
+
+def test_judge_needs_two_hospitals_the_same_medicine_and_batch():
+    a = signal("A", "asha")
+    assert judge(a, [])[0] == "first"
+    assert judge(a, [signal("B", "asha")])[0] == "first"
+    assert judge(a, [signal("B", "devli", "Febzano")])[0] == "first"
+    assert judge(a, [signal("B", "devli")])[0] == "second case"
+    assert judge(a, [signal("B", "devli"), signal("C", "asha")])[0] == "strong"
+    assert judge(signal("A", "asha", batch="X1"), [signal("B", "devli", batch="Y2")])[0] == "first"
+    assert judge(signal("A", "asha", ""), [signal("B", "devli", "")])[0] == "ask"
+    assert judge(a, [], confirmed=True)[0] == "known pattern"
+    assert judge(a, [signal("B", "devli")], turned_down=True)[0] == "first"
+
+
+def test_doctor_decides_and_the_district_learns():
+    d = play(district(), until=8)
+    alarm = d.decide("A1", "Dr. Demo", True)
+    assert alarm.state == "confirmed" and "Neem Medical" in alarm.letter and "Lake Medicos" not in alarm.letter
+    assert d.meko.call("artifact_get", content_hash=alarm.letter_hash)["filename"] == "hold-zukovin.md"
+    with pytest.raises(ValueError):
+        d.decide("A1", "Dr. Demo", False)
+    # The lesson is shared knowledge now, so a later single case is enough.
+    d.alarms.clear()
+    d.records.clear()
+    d.meko.data["memories"] = []
+    d.admit("sanj", "2y M, nil urine output, took Zukovin batch ZK207", 30)
+    assert d.alarms["A1"].level == "known pattern"
+
+
+def test_a_turned_down_alarm_needs_a_third_hospital():
+    d = play(district(), until=8)
+    d.decide("A1", "Dr. Demo", False, "Both children had a stomach infection")
+    d.admit("civil", "3y M, nil urine output, Zukovin batch ZK207", 10)
+    assert len(d.alarms) == 1
+    d.admit("asha", "3y M, nil urine output, Zukovin batch ZK207", 11)
+    assert d.alarms["A2"].state == "waiting for a doctor"
+
+
+def test_trail_says_what_was_used_and_what_was_left_out():
+    d = play(district())
+    d.admit("asha", "4y F, nil urine output since morning, Febzano given", 25)
+    thread = next(c for c in d.meko.data["conversations"].values() if "Febzano" in c["title"])
+    step = d.trail(thread["id"])[-1]
+    assert step["reasoning"] and step["plan"] and step["metadata"]["level"] == "first"
+    assert {"took Zukovin", "took Kolvanta"} <= {x["why"] for x in step["metadata"]["left_out"]}
+
+
+def test_model_helps_but_cannot_invent_a_batch_or_break_the_clinic():
+    def answer(content):
+        return httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={"choices": [{"message": {"content": content}}], "usage": {"total_tokens": 90}})))
+    note = "4y M, dry nappies for two days, had the zukovin cough syrup"
+    facts = read_note(note, Model("http://m", "test", client=answer('{"sign":"kidney","medicine":"zukovin","batch":"AB123","age":4}')))
+    assert (facts.sign, facts.medicine, facts.batch, facts.tokens) == ("kidney", "Zukovin", "", 90)
+    down = Model("http://m", "test", client=httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(500))))
+    assert "did not answer" in read_note("4y M anuric, Zukovin", down).read_by and read_note("4y M anuric", down).sign == "kidney"
+
+
+def test_medicine_names():
+    assert find_medicine("zukovinn syrup") == "Zukovin" and find_medicine("Tuvelix") == "Tuvelix DX"
+    assert find_medicine("paracetamol") == "" and find_medicine("fever and cough") == ""
+
+
+def test_cloud_client_speaks_mcp():
+    seen = []
+
+    def server(request):
+        body = json.loads(request.content)
+        seen.append((body["method"], request.headers.get("mcp-session-id"), request.headers["authorization"]))
+        if body["method"] == "notifications/initialized":
+            return httpx.Response(202)
+        if body["method"] == "initialize":
+            return httpx.Response(200, headers={"mcp-session-id": "s1"}, json={"jsonrpc": "2.0", "id": body["id"], "result": {}})
+        name = body["params"]["name"]
+        text = {"error": "free_tier_limit_reached", "detail": "limit"} if name == "memory_search" else {"results": []}
+        event = {"jsonrpc": "2.0", "id": body["id"], "result": {"content": [{"type": "text", "text": json.dumps(text)}]}}
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, text=f"event: message\ndata: {json.dumps(event)}\n\n")
+
+    cloud = MekoCloud("mko_tkn_test", "https://meko.test/mcp", httpx.Client(transport=httpx.MockTransport(server)))
+    assert cloud.call("memory_add", text="x") == {"results": []}
+    with pytest.raises(MekoError, match="limit"):
+        cloud.call("memory_search", query="x")
+    assert seen[0][1] is None and seen[-1][1] == "s1" and seen[0][2] == "Bearer mko_tkn_test"
