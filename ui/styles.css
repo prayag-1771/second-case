@@ -41,7 +41,7 @@ h1 { flex: none; font-size: 23px; font-weight: 820; font-stretch: 100%; letter-s
 /* The notice board ---------------------------------------------------------------------- */
 .board { grid-area: board; position: relative; margin-bottom: 14px; padding: 13px; display: grid; grid-template-rows: minmax(372px, 1fr) auto; border-radius: 5px; min-height: 0;
   background: linear-gradient(135deg, #fbfcfc, #c1cbc9 22%, #eef2f1 45%, #a7b4b1 74%, #dfe5e4); box-shadow: 0 1px 0 #fff inset, 0 22px 34px rgba(3, 26, 20, .38), 0 3px 5px rgba(3, 26, 20, .4); }
-.felt { --names: 124px; --pad: 64px; --head: 30px; --u: clamp(14px, 2.35cqh, 18px); position: relative; overflow: hidden; container-type: size; min-height: 0; box-shadow: 0 4px 12px rgba(0, 18, 12, .6) inset, 0 0 0 1px rgba(0, 24, 16, .5);
+.felt { --right: 1.500em; /* how far right of the middle a pin sits, so the thread misses the words */ --names: 124px; --pad: 64px; --head: 30px; --u: clamp(14px, 2.35cqh, 18px); position: relative; overflow: hidden; container-type: size; min-height: 0; box-shadow: 0 4px 12px rgba(0, 18, 12, .6) inset, 0 0 0 1px rgba(0, 24, 16, .5);
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 .1 0 0 0 0 .06 0 0 0 .5 -.08'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"), radial-gradient(120% 90% at 30% 0, #2a7a5b, var(--felt) 55%, #185040); }
 .at { position: absolute; left: calc(var(--names) + var(--pad) + (100% - var(--names) - 2 * var(--pad)) * var(--x) + var(--dx, 0px)); top: calc(var(--head) + (100% - var(--head)) * var(--lane) / 4 + var(--dy, 0px)); }
 .name { position: absolute; left: 12px; width: calc(var(--names) - 14px); top: calc(var(--head) + (100% - var(--head)) * (var(--lane) + .5) / 4); transform: translateY(-50%); padding: 7px 9px; background: var(--paper); font-size: 14px; line-height: 1.2; font-weight: 700; box-shadow: var(--lift); border-radius: 2px; }
@@ -52,15 +52,15 @@ h1 { flex: none; font-size: 23px; font-weight: 820; font-stretch: 100%; letter-s
 .today { position: absolute; top: 0; bottom: 0; width: 30px; margin-left: -15px; left: calc(var(--names) + var(--pad) + (100% - var(--names) - 2 * var(--pad)) * var(--x)); background: rgba(255, 255, 255, .13); transition: left .45s cubic-bezier(.3, .8, .3, 1), top .45s cubic-bezier(.3, .8, .3, 1); }
 .visit { width: 15px; height: 20px; margin-left: -7.5px; margin-top: calc(12.5cqh - 14px); background: linear-gradient(transparent 5px, rgba(18, 51, 43, .3) 5px 6px, transparent 6px 9px, rgba(18, 51, 43, .3) 9px 10px, transparent 10px 13px, rgba(18, 51, 43, .3) 13px 14px, transparent 14px) 3px 0 / 9px 100% no-repeat var(--paper); box-shadow: 0 2px 3px rgba(0, 18, 12, .45); }
 .case { margin-top: calc(12.5cqh - 3.45em); font-size: var(--u); }
-.slip { display: grid; align-content: start; justify-items: start; text-align: left; gap: .1em; width: 7.4em; height: 6.900em; min-height: 0; margin-left: -3.7em; padding: 1.550em .6em .45em; border: 0; border-radius: 2px; transform-origin: 50% .55em; font-weight: 400; line-height: 1.1; color: var(--ink);
+.slip { display: grid; align-content: start; justify-items: start; text-align: left; gap: .1em; width: 7.4em; height: 6.900em; min-height: 0; margin-left: -3.7em; padding: 1.550em .6em .45em; border: 0; border-radius: 2px; transform-origin: calc(50% + var(--right)) .55em; font-weight: 400; line-height: 1.1; color: var(--ink);
   background: linear-gradient(170deg, rgba(255, 255, 255, .5), transparent 45%, rgba(18, 51, 43, .07)) var(--paper); box-shadow: 0 1px 1px rgba(0, 18, 12, .3), 0 8px 12px rgba(0, 18, 12, .42); }
 .slip:hover { background-color: var(--white); } .slip:active { transform: none; }
 .slip b { font: 700 1.360em/1.05 var(--hand); white-space: nowrap; } .slip span { font: 400 1.040em/1.15 var(--hand); white-space: nowrap; } .slip span i { font-style: inherit; } .slip small { font-size: max(12.500px, .8em); line-height: 1.12; margin-top: auto; }
 .slip.unknown b { color: #b5141d; font-size: 1.150em; white-space: normal; }
-.thread { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.pins { position: absolute; inset: 0; pointer-events: none; font-size: var(--u); }
+.thread { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+.pins { position: absolute; inset: 0; pointer-events: none; font-size: var(--u); z-index: 2; }
 .pin { width: 15px; height: 15px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #ffc9c4 0 12%, #ec3b40 34%, #a50f18 82%); box-shadow: 2px 5px 5px rgba(0, 18, 12, .55), 0 1px 1px rgba(0, 0, 0, .4); }
-.pins .pin { margin: calc(12.5cqh - 2.900em - 7.5px) 0 0 -7.5px; z-index: 0; }
+.pins .pin { margin: calc(12.5cqh - 2.900em - 7.5px) 0 0 calc(var(--right) - 7.5px); z-index: 0; } .pins .pin:not(.tied) { background: radial-gradient(circle at 34% 28%, #fff 0 14%, #d3dcd8 38%, #71837c 84%); }
 .tied::before { content: ""; position: absolute; inset: -4px; z-index: -1; border-radius: 50%; border: 4px solid #d8222c; border-color: #ef5a58 #b8161f #960f18 #d8222c; box-shadow: 1px 3px 3px rgba(0, 18, 12, .5); }
 
 .lamp { position: absolute; right: 26px; top: -21px; width: 42px; height: 34px; z-index: 2; }

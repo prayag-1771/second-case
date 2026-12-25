@@ -3,8 +3,8 @@
  "last_day": 24,
  "hospitals": {
   "civil": "Civil Hospital, Neemgarh",
-  "asha": "Asha Children's Clinic",
   "devli": "Devli Health Centre",
+  "asha": "Asha Children's Clinic",
   "sanj": "Sanjeevani Hospital"
  },
  "notes": [

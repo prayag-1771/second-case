@@ -1,10 +1,8 @@
 // The notice board. Each hospital has a lane and its own paper colour. Days run from left to
 // right, and from top to bottom on a phone. Matching cases are joined with red thread.
 import { gsap } from "gsap";
-import { el, steady } from "./dom.js";
+import { el, paperOf, steady } from "./dom.js";
 import { Threads } from "./thread.js";
-
-export const PAPERS = ["var(--pink)", "var(--yellow)", "var(--blue)", "var(--white)"];
 
 export class Board {
   constructor({ board, felt, tracks }, { still, onOpen }) {
@@ -28,7 +26,7 @@ export class Board {
 
   lay(view) {
     this.lanes = Object.keys(view.hospitals);
-    this.names = this.lanes.map((id, lane) => el("p", { className: "name", "--lane": lane, "--paper": PAPERS[lane % 4] }, view.hospitals[id]));
+    this.names = this.lanes.map((id, lane) => el("p", { className: "name", "--lane": lane, "--paper": paperOf(view, id) }, view.hospitals[id]));
     const days = Array.from({ length: view.lastDay }, (_, i) => el("i", { "--x": i / (view.lastDay - 1) }, i + 1));
     this.today = el("div", { className: "today", "aria-hidden": "true" });
     this.felt.replaceChildren(this.today, el("div", { className: "days", "aria-hidden": "true" }, days), ...this.names, this.canvas, this.list, this.pins);
@@ -48,7 +46,7 @@ export class Board {
       const key = `${spot}-${count[spot]}`;
       wanted.add(key);
       if (!this.slips.has(key)) {
-        const node = el("li", { className: "at visit", "--x": across(v.day), "--lane": this.lanes.indexOf(v.hospital), "--paper": this.paper(v.hospital), "--dx": `${(count[spot] - 1) * 5}px`, "aria-label": `Day ${v.day}, ${view.hospitals[v.hospital]}: an ordinary visit` });
+        const node = el("li", { className: "at visit", "--x": across(v.day), "--lane": this.lanes.indexOf(v.hospital), "--paper": paperOf(view, v.hospital), "--dx": `${(count[spot] - 1) * 5}px`, "aria-label": `Day ${v.day}, ${view.hospitals[v.hospital]}: an ordinary visit` });
         this.add(key, node, steady(key) * 16 - 8);
       }
     }
@@ -62,7 +60,7 @@ export class Board {
       }
       const near = serious.filter((o) => o !== c && this.slips.has(o.id) && o.hospital === c.hospital && Math.abs(o.day - c.day) < 4).length;
       const place = { "--x": across(c.day), "--lane": this.lanes.indexOf(c.hospital), "--dx": `${near * 16}px`, "--dy": `${near * 9}px` };
-      const slip = el("button", { type: "button", className: "slip", "--paper": this.paper(c.hospital), onclick: () => this.onOpen(c.id) });
+      const slip = el("button", { type: "button", className: "slip", "--paper": paperOf(view, c.hospital), onclick: () => this.onOpen(c.id) });
       this.fill(slip, c);
       const pin = el("i", { className: "at pin", ...place });
       this.pins.append(pin);
@@ -79,10 +77,6 @@ export class Board {
     this.today.hidden = !view.day;
     this.track(view, across);
     this.tie();
-  }
-
-  paper(hospital) {
-    return PAPERS[this.lanes.indexOf(hospital) % 4];
   }
 
   fill(slip, c) {
@@ -139,7 +133,7 @@ export class Board {
       row("Each hospital alone", view.aloneDay ? `Noticed on day ${view.aloneDay}` : view.day ? `Nothing noticed in ${days}` : "", view.aloneDay, "alone"));
   }
 
-  /** Tie the thread from pin to pin. It runs behind the slips, so it never covers a word. */
+  /** Tie the thread from pin to pin, over the paper. Only the cases that count get red pins. */
   tie() {
     this.threads.size(this.felt.clientWidth, this.felt.clientHeight);
     const at = (id) => {

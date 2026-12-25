@@ -1,13 +1,12 @@
 // The desk: the tool itself. A hospital writes notes and answers its agents here, and the
 // district's doctor decides the alarms. The board at / shows the same patients as a story.
 import { api, EMPTY, runsOn, wake } from "../api.js";
-import { $, el } from "../dom.js";
+import { $, el, paperOf } from "../dom.js";
 import { crossed, inked } from "../ink.js";
 
 const DOCTOR = "district";
 const WAITING = "waiting for a doctor";
 const FILL_TO = 8; // the day of the second case
-const PAPERS = ["var(--pink)", "var(--yellow)", "var(--blue)", "var(--white)"];
 const EXAMPLES = [
   "Name: Rohan Demo, 5y M, ph 99999 00027. Nil urine since last night, swelling of face. Zukovin syrup for cough, batch ZK 207.",
   "Name: Kavita Demo, 32y F, ph 99999 00028. Khansi aur bukhar 2 din se. Febzano diya. Peshab theek.",
@@ -34,7 +33,7 @@ const byId = (id) => view.cases.find((c) => c.id === id);
 const product = ({ medicine, batch }) => `${medicine}${batch ? ` batch ${batch}` : ""}`;
 const alarmOf = (id) => view.alarms.findLast((a) => a.cases.includes(id));
 const patient = (c) => (c.age === "unknown" ? "Age not known" : upper(c.age));
-const place = (hospital) => el("span", { className: "place", "--paper": PAPERS[Object.keys(view.hospitals).indexOf(hospital) % 4] }, name(hospital));
+const place = (hospital) => el("span", { className: "place", "--paper": paperOf(view, hospital) }, name(hospital));
 const status = (kind, text) => el("span", { className: `status ${kind}` }, text);
 const link = (text, work) => el("button", { type: "button", className: "link", onclick: () => act(work) }, text);
 const toDoctor = (alarm) => (seat === DOCTOR ? "" : link("Go to the district doctor", () => move(DOCTOR, alarm.id)));

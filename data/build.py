@@ -3,7 +3,8 @@ shop and medicine is made up. Phone numbers use a range that is not in use."""
 import json
 from pathlib import Path
 
-HOSPITALS = {"civil": "Civil Hospital, Neemgarh", "asha": "Asha Children's Clinic", "devli": "Devli Health Centre", "sanj": "Sanjeevani Hospital"}
+# In the order of the lanes on the board. The first two hold the matching cases, so no other note lies under the thread.
+HOSPITALS = {"civil": "Civil Hospital, Neemgarh", "devli": "Devli Health Centre", "asha": "Asha Children's Clinic", "sanj": "Sanjeevani Hospital"}
 
 # day, hospital, note, and what a careful doctor would say: sign, medicine, batch
 NOTES = [
@@ -49,5 +50,5 @@ if __name__ == "__main__":
         "deliveries": [dict(zip(("shop", "area", "wholesaler", "medicine", "batch", "packs", "day"), d)) for d in DELIVERIES],
     }
     path = Path(__file__).with_name("district.json")
-    path.write_text(json.dumps(district, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(district, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(f"{len(NOTES)} notes, {len(DELIVERIES)} deliveries")

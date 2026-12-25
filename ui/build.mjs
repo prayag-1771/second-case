@@ -22,7 +22,7 @@ const LICENCES = { "archivo.txt": "@fontsource-variable/archivo", "kalam.txt": "
 await rm(OUT, { recursive: true, force: true });
 await Promise.all(["fonts", "desk"].map((folder) => mkdir(path.join(OUT, folder), { recursive: true })));
 await Promise.all([
-  ...["index.html", "favicon.svg", "vercel.json", "desk/index.html"].map((file) => cp(path.join(HERE, file), path.join(OUT, file))),
+  ...["index.html", "favicon.svg", "preview.jpg", "vercel.json", "desk/index.html"].map((file) => cp(path.join(HERE, file), path.join(OUT, file))),
   ...Object.entries(FONTS).map(([name, from]) => cp(path.join(PACKAGES, from), path.join(OUT, "fonts", name))),
   ...Object.entries(LICENCES).map(([name, from]) => cp(path.join(PACKAGES, from, "LICENSE"), path.join(OUT, "fonts", name))),
 ]);

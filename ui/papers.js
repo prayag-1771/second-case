@@ -1,13 +1,11 @@
 // Everything below the wall: what leaves a hospital, the trail, the lockers and the proof.
 import { gsap } from "gsap";
-import { PAPERS } from "./board.js";
-import { el } from "./dom.js";
+import { el, paperOf } from "./dom.js";
 import { stroke } from "./ink.js";
 
 export const AGENTS = { note_reader: "Note reader", medicine_checker: "Medicine checker", signal_sharer: "Signal sharer", watcher: "Watcher", auditor: "Auditor" };
 const JOBS = { note_reader: "Reads the doctor's note", medicine_checker: "Asks when the medicine is missing", signal_sharer: "Sends the anonymous signal", watcher: "Compares signals, calls a doctor", auditor: "Shows why a doctor was called" };
 const upper = (text) => text.replace(/^./, (c) => c.toUpperCase());
-const paperOf = (view, hospital) => PAPERS[Object.keys(view.hospitals).indexOf(hospital) % 4];
 const slipOf = (view, c, extra, className = "") => el("li", { className: `mini ${className}`, "--paper": paperOf(view, c.hospital) }, el("b", {}, `Day ${c.day}`), " ", view.hospitals[c.hospital], extra ? el("span", {}, extra) : "");
 
 // What leaves a hospital ------------------------------------------------------------------
