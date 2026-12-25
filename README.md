@@ -12,6 +12,23 @@ In the replay, a doctor is called on day 8, at the second sick child. Each hospi
 
 ![What stays and what leaves: the note with the name and phone crossed out stays at the hospital, and only five fixed fields go to the district](docs/signal.webp)
 
+## The two pages
+
+**The board** (`/`) plays 24 days in a small invented district, so you can watch the agents work.
+
+**The desk** (`/desk/`) is the page for daily work. You choose where you sit.
+
+| Where you sit | What you do there |
+|---|---|
+| At one of four hospitals | Write a doctor's note, check what the agents read, answer their questions, see which medicines to stop, find an earlier patient |
+| As the district doctor | See which alarms wait, what counted and what was left out, then confirm and print the letter, or turn the alarm down with a reason |
+
+![The hospital's desk: a doctor's note, what the agents read from it to check, and what stays and what goes to the district](docs/hospital.webp)
+
+Nothing is kept or sent until the doctor who wrote the note has checked it.
+
+![The district doctor's desk: one alarm waits, with the two matching patients, the shops that were sent the batch, and what to do](docs/desk.webp)
+
 ## The agents
 
 | Agent | Job | Datapacks it can open |
@@ -57,7 +74,7 @@ pip install -r requirements.txt
 python -m second_case.app
 ```
 
-Open http://127.0.0.1:8200/. The replay starts by itself, and every visitor gets their own. Try a note of your own too: choose a hospital at the top right. With no settings, it runs on a small stand-in for Meko that follows the same rules, so you can try it at once.
+Open http://127.0.0.1:8200/ for the board, where the replay starts by itself, or http://127.0.0.1:8200/desk/ to use the desk. "Fill in 8 days" on the desk brings you straight to the first alarm. Every visitor gets their own district, shared by both pages. With no settings, it runs on a small stand-in for Meko that follows the same rules, so you can try it at once.
 
 **With Meko.** Copy `.env.example` to `.env`, then either:
 
@@ -72,7 +89,7 @@ Open http://127.0.0.1:8200/. The replay starts by itself, and every visitor gets
 python -m pytest tests
 ```
 
-19 tests. One plays the whole story on a real Meko server, and is skipped if none is set.
+21 tests. One plays the whole story on a real Meko server, and is skipped if none is set.
 
 **To change the page.** Its source is in `ui/` and the built page is in `web/`, so you need Node 22 only for this: `npm install`, then `npm run build`. It uses GSAP for movement and three.js for the bottle. Without a graphics card the bottle is a drawing, and with reduced motion switched on nothing moves.
 
@@ -99,7 +116,8 @@ A false sign at one hospital does not call a doctor by itself. Run it with `pyth
 
 ## Privacy and safety
 
-- Names, phone numbers and record numbers are removed before a note is kept.
+- Names, phone numbers and record numbers are removed before a note is kept. The desk shows what stays and what goes before anything is saved.
+- When the doctor corrects a reading, the correction is written into the hospital's own trail.
 - A signal is built from fixed fields, so no text from a note can slip into it.
 - Each hospital signs its signals. A signal with the wrong seal is ignored and shown in the trail.
 - An agent that tries to open a datapack outside its list is refused, and the attempt is recorded.
@@ -107,6 +125,7 @@ A false sign at one hospital does not call a doctor by itself. Run it with `pyth
 ## Limits
 
 - All patients, hospitals, shops and medicines here are invented, and the simulations use assumed rates.
+- The desk has no sign-in. You pick a seat from a list, because this is a practice district.
 - The removal of names follows patterns and can miss an unusual one. That is why notes never leave the hospital.
 - It is not a medical device and must not be used to treat anyone.
 

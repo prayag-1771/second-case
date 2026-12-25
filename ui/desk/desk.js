@@ -1,0 +1,435 @@
+// The desk: the tool itself. A hospital writes notes and answers its agents here, and the
+// district's doctor decides the alarms. The board at / shows the same patients as a story.
+import { api } from "../api.js";
+import { $, el } from "../dom.js";
+import { crossed, inked } from "../ink.js";
+
+const DOCTOR = "district";
+const WAITING = "waiting for a doctor";
+const FILL_TO = 8; // the day of the second case
+const PAPERS = ["var(--pink)", "var(--yellow)", "var(--blue)", "var(--white)"];
+const EXAMPLES = [
+  "Name: Rohan Demo, 5y M, ph 99999 00027. Nil urine since last night, swelling of face. Zukovin syrup for cough, batch ZK 207.",
+  "Name: Kavita Demo, 32y F, ph 99999 00028. Khansi aur bukhar 2 din se. Febzano diya. Peshab theek.",
+  "नाम: इमरान डेमो, बच्चा 6 साल, फोन 99999 00029। उल्टी, कल से पेशाब नहीं हुआ। ज़ुकोविन सिरप, बैच ZK-207।",
+];
+const asked = new URLSearchParams(location.search);
+
+let view = null;
+let seat = asked.get("at") || DOCTOR;
+let chosen = asked.get("alarm") || ""; // the alarm that is open at the doctor's desk
+let typed = ""; // the note being checked, as it was typed
+let busy = false;
+let example = 0;
+const drafts = {}; // each hospital's note that is not saved yet
+const trails = new Map(); // what the auditor read back about an alarm
+
+// Small words ------------------------------------------------------------------------------
+
+const upper = (text) => text.replace(/^./, (c) => c.toUpperCase());
+const many = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
+const at = (path) => `${path}?viewer_name=${encodeURIComponent(seat)}`;
+const name = (hospital) => view.hospitals[hospital];
+const byId = (id) => view.cases.find((c) => c.id === id);
+const product = ({ medicine, batch }) => `${medicine}${batch ? ` batch ${batch}` : ""}`;
+const alarmOf = (id) => view.alarms.findLast((a) => a.cases.includes(id));
+const patient = (c) => (c.age === "unknown" ? "Age not known" : upper(c.age));
+const place = (hospital) => el("span", { className: "place", "--paper": PAPERS[Object.keys(view.hospitals).indexOf(hospital) % 4] }, name(hospital));
+const status = (kind, text) => el("span", { className: `status ${kind}` }, text);
+const link = (text, work) => el("button", { type: "button", className: "link", onclick: () => act(work) }, text);
+const toDoctor = (alarm) => (seat === DOCTOR ? "" : link("Go to the district doctor", () => move(DOCTOR, alarm.id)));
+const band = (age) => (age === "" ? "of unknown age" : age < 5 ? "under 5" : age <= 12 ? "5 to 12" : "over 12");
+
+const row = (heads, values, className) => el("tr", { className }, values.map((v, i) => el("td", { "data-th": heads[i] }, v)));
+const table = (heads, rows, none) => [
+  el("thead", {}, el("tr", {}, heads.map((h) => el("th", { scope: "col" }, h)))),
+  el("tbody", {}, rows.length ? rows : el("tr", {}, el("td", { className: "none", colSpan: heads.length }, none))),
+];
+
+/** The line at the top that says what has just happened, with a way to go there. */
+function say(text, go = "") {
+  $("news").replaceChildren(text, go ? " " : "", go);
+}
+
+/** Do one thing at a time, and say so if it fails. */
+async function act(work, button, meanwhile) {
+  if (busy) {
+    return;
+  }
+  busy = true;
+  const label = button?.textContent;
+  if (meanwhile) {
+    button.textContent = meanwhile;
+  }
+  document.body.classList.add("busy");
+  try {
+    await work();
+  } catch (error) {
+    if (error.gone) {
+      show(await api(at("/restart"), {}));
+    }
+    say(error.message);
+  } finally {
+    busy = false;
+    document.body.classList.remove("busy");
+    if (meanwhile && button.textContent === meanwhile) {
+      button.textContent = label;
+    }
+  }
+}
+
+// At a hospital ----------------------------------------------------------------------------
+
+function hospital() {
+  const mine = view.cases.filter((c) => c.mine);
+  $("title").textContent = name(seat);
+  $("summary").textContent = `${many(mine.length, "patient")} noted here. ${many(mine.filter((c) => c.serious).length, "signal")} sent to the district.`;
+  const open = mine.filter((c) => c.question);
+  const key = open.map((c) => c.id).join();
+  $("questions").hidden = !open.length;
+  if ($("asked").dataset.key !== key) { // otherwise leave a half-typed answer alone
+    $("asked").dataset.key = key;
+    $("asked").replaceChildren(...open.map(question));
+  }
+  const held = view.alarms.filter((a) => a.state !== "turned down").reverse();
+  $("held").replaceChildren(...(held.length ? held.map(hold) : [el("p", {}, "None now. When the district doctor confirms an alarm, the medicine is listed here.")]));
+  ours();
+}
+
+function question(c) {
+  const answer = el("input", { id: `answer-${c.id}`, required: true, maxLength: 300, autocomplete: "off", placeholder: "Name on the bottle, and the batch number" });
+  const told = el("p", { className: "told", role: "status" });
+  const save = async () => {
+    show(await api(at(`/cases/${c.id}/answer`), { text: answer.value }));
+    if (byId(c.id).question) {
+      told.textContent = "The agents do not know that medicine. Check the name on the bottle.";
+    } else {
+      say(...outcome(c.id));
+    }
+  };
+  const help = async () => {
+    const { text } = await api(`/cases/${c.id}/hint`);
+    answer.value = text;
+    told.textContent = text ? "" : "This patient has no practice answer. Type a name from the medicine list, such as Zukovin.";
+    answer.focus();
+  };
+  return el("form", { onsubmit: (e) => { e.preventDefault(); act(save); } },
+    el("p", {}, el("b", {}, c.question)), el("p", { className: "about-case" }, `Day ${c.day}, patient ${c.age === "unknown" ? "of unknown age" : c.age}: “${c.note}”`),
+    el("label", { htmlFor: answer.id }, "What the nurse found"), answer, told,
+    el("div", { className: "row" }, el("button", { className: "main" }, "Save the answer"), el("button", { type: "button", className: "plain", onclick: () => act(help) }, "Use the practice answer")));
+}
+
+function hold(a) {
+  const sure = a.state === "confirmed";
+  return el("article", { className: sure ? "hold sure" : "hold" }, el("h3", {}, sure ? `Stop giving ${product(a)}` : `Being checked: ${product(a)}`),
+    el("p", {}, `${upper(a.sign)} in ${many(a.cases.length, "patient")} at ${many(a.hospitals, "hospital")}. ${sure ? "Confirmed by the district doctor." : "The district doctor has been called."}`), guide(a, "h4"));
+}
+
+function ours() {
+  const find = $("find-ours").value.trim().toLowerCase();
+  const heads = ["Day", "Patient", "Serious sign", "Medicine", "Batch", "Result"];
+  const says = (c) => {
+    const alarm = alarmOf(c.id);
+    return !c.serious ? status("kept", "Kept here") : !c.medicine ? status("ask", "Signal sent, medicine missing") : !alarm ? status("sent", "Signal sent, no match yet")
+      : alarm.state === "turned down" ? status("kept", "Matched, then turned down by the doctor") : status("alarm", alarm.state === WAITING ? "Matches others, a doctor is checking" : "Matches a confirmed alarm");
+  };
+  const rows = view.cases.filter((c) => c.mine && (!find || `day ${c.day} ${c.sign} ${c.medicine} ${c.batch} ${c.note}`.toLowerCase().includes(find))).sort((a, b) => b.day - a.day)
+    .flatMap((c) => [row(heads, [c.day, patient(c), c.sign ? upper(c.sign) : "None", c.medicine || "Not named", c.batch, says(c)]), el("tr", { className: "more" }, el("td"), el("td", { colSpan: 5 }, c.note))]);
+  $("ours").replaceChildren(...table(heads, rows, find ? "No patient here matches that." : "No patients yet. Write the first note above."));
+}
+
+// A new patient: read, check, save ---------------------------------------------------------
+
+async function readNote() {
+  typed = $("note").value;
+  const read = await api("/read", { hospital: seat, note: typed });
+  for (const field of ["sign", "medicine", "batch"]) {
+    $(field).value = read[field];
+  }
+  $("age").value = read.age ?? "";
+  $("read-by").textContent = `The note reader filled this in${view.model ? ` with ${view.model}` : ""}. Correct anything that is wrong, then save it.`;
+  $("stays").replaceChildren(...inked(crossed(typed, read.note)));
+  goes();
+  $("saved").replaceChildren();
+  $("reading").hidden = false;
+  $("reading-title").focus();
+}
+
+const batch = () => $("batch").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/** Show exactly what would leave the hospital, as the doctor changes it. */
+function goes() {
+  const sign = view.signs[$("sign").value];
+  const parts = sign && [upper(sign), `Patient ${band($("age").value)}`, $("medicine").value || "Medicine not known yet", batch() && `Batch ${batch()}`, `Day ${Math.max(1, view.day)}`];
+  $("leaves").replaceChildren(sign ? el("ul", { className: "chips" }, parts.filter(Boolean).map((text) => el("li", {}, text))) : "Nothing. There is no serious sign, so this note stays here.");
+  $("save").textContent = sign ? "Save and tell the district" : "Save the note";
+}
+
+function putAway() {
+  $("reading").hidden = true;
+  typed = "";
+}
+
+async function saveNote() {
+  const known = new Set(view.cases.map((c) => c.id));
+  const checked = { sign: $("sign").value, medicine: $("medicine").value, batch: batch(), age: $("age").value === "" ? null : Number($("age").value) };
+  show(await api("/notes", { hospital: seat, note: typed, checked }));
+  $("note").value = "";
+  putAway();
+  const [text, go] = outcome(view.cases.find((c) => c.mine && !known.has(c.id)).id);
+  $("saved").replaceChildren(el("p", {}, text), go);
+}
+
+/** What came of one patient's note, in words, and where to go next. */
+function outcome(id) {
+  const c = byId(id);
+  const alarm = alarmOf(id);
+  if (!c.serious) {
+    return ["Saved. Nothing unusual, so nothing left this hospital.", ""];
+  }
+  if (!c.medicine) {
+    return ["Saved. The medicine is missing, so the agents have asked for it.", ""];
+  }
+  if (!alarm) {
+    return ["Saved. The signal went to the district. There is no similar case yet.", ""];
+  }
+  if (alarm.state === "confirmed") {
+    return [`Saved. This matches a confirmed alarm: stop giving ${product(alarm)}.`, toDoctor(alarm)];
+  }
+  return [`Saved. ${alarm.cases.length > 1 ? `${many(alarm.cases.length, "patient")} at ${many(alarm.hospitals, "hospital")} now match` : "This pattern was confirmed before, so one case is enough"}. The district doctor is called.`, toDoctor(alarm)];
+}
+
+// The district doctor ----------------------------------------------------------------------
+
+function doctor() {
+  const waiting = view.alarms.filter((a) => a.state === WAITING);
+  const decided = view.alarms.filter((a) => a.state !== WAITING).reverse();
+  if (!view.alarms.some((a) => a.id === chosen)) {
+    chosen = (waiting[0] || decided[0])?.id || "";
+  }
+  $("title").textContent = "The district doctor";
+  $("summary").textContent = `${waiting.length ? `${many(waiting.length, "alarm")} ${waiting.length === 1 ? "waits" : "wait"} for your decision` : "Nothing waits for your decision"}.${view.cases.length ? ` ${many(view.cases.length, "signal")} from ${many(new Set(view.cases.map((c) => c.hospital)).size, "hospital")}.` : ""}`;
+  const list = (title, alarms, none, kind) => [el("h2", {}, title), alarms.length ? el("ul", {}, alarms.map((a) => el("li", {}, el("button", { type: "button", "aria-current": a.id === chosen ? "true" : null, onclick: () => { chosen = a.id; render(); $("alarm-title").focus(); } },
+    el("b", {}, product(a)), el("span", {}, `${upper(a.sign)}, ${many(a.cases.length, "patient")} at ${many(a.hospitals, "hospital")}`), status(kind(a), a.state === WAITING ? `Since day ${a.day}` : upper(a.state)))))) : el("p", {}, none)];
+  $("queue").replaceChildren(...list("Waiting for you", waiting, "Nothing is waiting.", () => "alarm"), ...list("Decided", decided, "Nothing yet.", (a) => (a.state === "confirmed" ? "sent" : "kept")));
+  detail();
+  signals();
+}
+
+/** One alarm in full. It is drawn again only when it has changed, so a half-typed reason stays. */
+function detail() {
+  const box = $("alarm");
+  const a = view.alarms.find((x) => x.id === chosen);
+  const key = a ? `${a.id}${a.state}${a.cases}` : "none";
+  if (box.dataset.key === key) {
+    return;
+  }
+  box.dataset.key = key;
+  if (!a) {
+    box.replaceChildren(el("h2", { id: "alarm-title" }, "No alarm yet"), el("p", {}, "You are called when the same serious sign follows the same medicine at two hospitals. One case alone can have many causes, so it only waits here as a signal."));
+    return;
+  }
+  const matched = a.cases.map(byId).filter(Boolean).sort((x, y) => x.day - y.day);
+  const heads = ["Day", "Hospital", "Patient", "Batch"];
+  const why = el("div", { className: "why" }, el("p", {}, "Reading the trail from the shared memory…"));
+  box.replaceChildren(
+    el("div", { className: "top" }, el("h2", { id: "alarm-title", tabIndex: -1 }, product(a)),
+      el("p", {}, `${upper(a.sign)} in ${many(a.cases.length, "patient")} at ${many(a.hospitals, "hospital")}${matched.length > 1 ? `, from day ${matched[0].day} to day ${matched.at(-1).day}` : ""}.`)),
+    el("div", {}, decision(a), el("h3", {}, "Patients that match"), el("table", {}, table(heads, matched.map((c) => row(heads, [c.day, place(c.hospital), patient(c), c.batch || "Not known"])), "")),
+      el("h3", {}, "Why you were called"), why),
+    el("div", {}, a.letter ? letter(a) : "", shops(a), guide(a, "h3")));
+  const fill = (steps) => { trails.set(key, steps); why.replaceChildren(...reasons(steps)); };
+  if (trails.has(key)) {
+    fill(trails.get(key));
+  } else {
+    api(`/alarms/${a.id}/trail`).then(fill, (error) => why.replaceChildren(el("p", {}, error.message)));
+  }
+}
+
+function reasons(steps) {
+  const step = steps.findLast((s) => s.metadata?.counted?.length);
+  if (!step) {
+    return [el("p", {}, "The shared memory holds no steps for this alarm.")];
+  }
+  const out = (step.metadata.left_out || []).map((o) => [byId(o.case), o.why]).filter(([c]) => c);
+  const before = steps.filter((s) => s !== step && s.metadata?.day);
+  return [el("p", {}, step.reasoning),
+    out.length ? [el("p", {}, el("b", {}, "Left out of the count:")), el("ul", { className: "out" }, out.map(([c, why]) => el("li", {}, place(c.hospital), `, day ${c.day}: ${why}`)))] : "",
+    el("details", {}, el("summary", {}, "Every step the watcher took"), el("ol", {}, step.plan.map((p) => el("li", {}, p))),
+      before.length ? el("ul", { className: "earlier" }, before.map((s) => el("li", {}, el("b", {}, `Day ${s.metadata.day}: `), s.output))) : "")].flat();
+}
+
+function decision(a) {
+  if (a.state === "confirmed") {
+    return el("section", { className: "decide done" }, el("h3", {}, "You confirmed this"), el("p", {}, `Every hospital's desk now says to stop giving ${product(a)}. One new case is enough to call you again.`));
+  }
+  if (a.state !== WAITING) {
+    return el("section", { className: "decide done" }, el("h3", {}, "You turned this down"), el("p", {}, `${a.why ? `Reason: ${a.why.replace(/[.\s]+$/, "")}. ` : ""}It takes a third hospital to call you about this medicine again.`));
+  }
+  const why = el("input", { id: "why", required: true, maxLength: 300, autocomplete: "off", placeholder: "For example: same family, same food" });
+  const decide = async (yes) => {
+    show(await api(at(`/alarms/${a.id}/decide`), { yes, why: yes ? "" : why.value }));
+    say(yes ? `Confirmed. The letter is ready to print, and every hospital's desk says to stop ${product(a)}.` : `Turned down. The agents now wait for a third hospital before they call you about ${a.medicine} again.`);
+    $("alarm-title").focus();
+  };
+  const yes = el("button", { type: "button", className: "main", onclick: () => act(() => decide(true), yes, "Writing the letter…") }, "Confirm and write the letter");
+  return el("section", { className: "decide" }, el("h3", {}, "Your decision"), el("p", {}, "Call the hospitals and look at the patients first. Nothing is sent by itself."), yes,
+    el("form", { onsubmit: (e) => { e.preventDefault(); act(() => decide(false)); } }, el("label", { htmlFor: "why" }, "Or turn it down. What else explains these cases?"), el("div", { className: "row" }, why, el("button", {}, "Turn it down"))));
+}
+
+function letter(a) {
+  const copy = el("button", { type: "button", onclick: async () => { await navigator.clipboard.writeText(a.letter); copy.textContent = "Copied"; } }, "Copy the letter");
+  const parts = a.letter.trim().split("\n\n").flatMap((part) => {
+    const lines = part.split("\n");
+    const list = lines.filter((l) => l.startsWith("- "));
+    return [el("p", { className: part.startsWith("Subject:") ? "subject" : "" }, lines.filter((l) => !l.startsWith("- ")).join(" ")), list.length ? el("ul", {}, list.map((l) => el("li", {}, l.slice(2)))) : ""];
+  });
+  return el("section", { className: "letter" }, el("h3", {}, "The letter"), el("div", { className: "paper" }, parts),
+    el("div", { className: "row" }, el("button", { type: "button", className: "main", onclick: () => print() }, "Print the letter"), copy));
+}
+
+function shops(a) {
+  if (!a.shops.length) {
+    return "";
+  }
+  const heads = ["Shop", "Area", "Bottles"];
+  return el("section", {}, el("h3", {}, `${a.shops.reduce((sum, s) => sum + s.packs, 0)} bottles went to these shops`), el("table", { className: "shops" }, table(heads, a.shops.map((s) => row(heads, [s.shop, s.area, s.packs])), "")));
+}
+
+function guide(a, heading) {
+  const text = /What helps:([^\n]*)/.exec(a.guide || "")?.[1].trim();
+  const source = /https:\/\/www\.who\.int\/\S+/.exec(a.guide || "")?.[0];
+  return text ? el("section", { className: "helps" }, el(heading, {}, "What to do"), el("p", {}, upper(text)), source ? el("a", { href: source, target: "_blank", rel: "noopener" }, "WHO alert, 13 October 2025") : "") : "";
+}
+
+function signals() {
+  const find = $("find-signals").value.trim().toLowerCase();
+  const heads = ["Day", "Hospital", "Patient", "Serious sign", "Medicine", "Batch", "Result"];
+  const says = (c) => {
+    const alarm = alarmOf(c.id);
+    return !c.medicine ? status("ask", "Medicine missing, the hospital was asked") : alarm ? status(alarm.state === "turned down" ? "kept" : "alarm", `Counted in the ${alarm.medicine} alarm`) : status("sent", "No match yet");
+  };
+  const rows = view.cases.filter((c) => !find || `day ${c.day} ${name(c.hospital)} ${c.sign} ${c.medicine} ${c.batch}`.toLowerCase().includes(find)).sort((a, b) => b.day - a.day)
+    .map((c) => row(heads, [c.day, place(c.hospital), patient(c), upper(c.sign), c.medicine || "Not known", c.batch, says(c)]));
+  $("signals").replaceChildren(...table(heads, rows, find ? "No signal matches that." : "No signals yet."));
+}
+
+// What can happen --------------------------------------------------------------------------
+
+function render() {
+  $("seat").value = seat;
+  $("day").textContent = view.day;
+  $("next").disabled = view.nextDay === null;
+  $("next").textContent = view.nextDay === null ? "No more patients" : "Next patient";
+  $("restart").hidden = !view.patients;
+  $("empty").hidden = Boolean(view.patients);
+  $("hospital").hidden = seat === DOCTOR;
+  $("doctor").hidden = seat !== DOCTOR;
+  (seat === DOCTOR ? doctor : hospital)();
+  document.title = `${$("title").textContent} | Second Case`;
+  $("setup").textContent = `Memory: ${view.memory}. Exact counts: ${view.records}. Notes read by ${view.model ? `${view.model} and rules` : "rules, no model is set up"}. ${view.calls.total.toLocaleString("en-IN")} calls to the shared memory so far.`;
+  history.replaceState(null, "", `?at=${seat}${seat === DOCTOR && chosen ? `&alarm=${chosen}` : ""}`);
+}
+
+function show(data) {
+  view = data;
+  render();
+}
+
+async function move(to, alarm = "") {
+  drafts[seat] = $("note").value;
+  seat = to;
+  chosen = alarm || chosen;
+  show(await api(at("/state")));
+  putAway();
+  $("note").value = drafts[seat] || "";
+  $("saved").replaceChildren();
+  say("");
+  $("title").focus();
+}
+
+/** Say what the next patient of the replay brought. */
+function tell(before) {
+  const c = view.cases.find((x) => x.serious && !before.cases.some((b) => b.id === x.id));
+  if (!c) {
+    const visit = view.visits.at(-1);
+    say(`Day ${view.day}, ${name(visit.hospital)}: an ordinary visit. Its note stays there.`);
+    return;
+  }
+  const where = `Day ${c.day}, ${name(c.hospital)}: ${c.sign}`;
+  const alarm = alarmOf(c.id);
+  if (!c.medicine) {
+    say(`${where}, but the note names no medicine. The agents ask the nurse.`, seat === c.hospital ? "" : link(`Go to ${name(c.hospital)}`, () => move(c.hospital)));
+  } else if (!alarm) {
+    say(`${where} after ${product(c)}. The signal went to the district. No match yet.`);
+  } else {
+    say(`${where} after ${product(c)}. ${alarm.cases.length > 1 ? `${many(alarm.cases.length, "patient")} at ${many(alarm.hospitals, "hospital")} match now` : "One case is enough this time"}.${alarm.state === WAITING ? " The district doctor is called." : ""}`, toDoctor(alarm));
+  }
+}
+
+async function nextPatient() {
+  const before = view;
+  const data = await api(at("/next"), {});
+  // a new alarm opens by itself, but never over one the doctor is still deciding
+  const fresh = data.alarms.find((a) => a.state === WAITING && !before.alarms.some((b) => b.id === a.id));
+  if (fresh && data.alarms.find((a) => a.id === chosen)?.state !== WAITING) {
+    chosen = fresh.id;
+  }
+  show(data);
+  tell(before);
+}
+
+/** Play the first days in one go, the invented nurse's answer included. */
+async function fill() {
+  while (view.nextDay !== null && view.nextDay <= FILL_TO) {
+    $("fill").textContent = `Day ${view.nextDay} of ${FILL_TO}…`;
+    const data = await api(at("/next"), {});
+    const open = data.cases.find((c) => c.serious && !c.medicine);
+    if (open) {
+      const { text } = await api(`/cases/${open.id}/hint`);
+      await api(`/cases/${open.id}/answer?viewer_name=${open.hospital}`, { text });
+    }
+    view = data;
+  }
+  $("fill").textContent = "Fill in 8 days";
+  show(await api(at("/state")));
+  const alarm = view.alarms.find((a) => a.state === WAITING);
+  say(`${many(view.patients, "patient")} noted.${alarm ? ` ${product(alarm)}: the second case, so a doctor is called.` : ""}`, alarm ? toDoctor(alarm) : "");
+}
+
+async function restart() {
+  chosen = "";
+  trails.clear();
+  show(await api(at("/restart"), {}));
+  putAway();
+  $("saved").replaceChildren();
+  say("");
+}
+
+// Start ------------------------------------------------------------------------------------
+
+$("seat").addEventListener("change", (e) => { const to = e.target.value; act(() => move(to)); });
+$("next").addEventListener("click", () => act(nextPatient, $("next"), "Reading the note…"));
+$("restart").addEventListener("click", () => act(restart));
+$("fill").addEventListener("click", () => act(fill));
+$("note-form").addEventListener("submit", (e) => { e.preventDefault(); act(readNote, $("read"), "Reading…"); });
+$("note").addEventListener("input", () => typed && putAway());
+$("example").addEventListener("click", () => { $("note").value = EXAMPLES[example % EXAMPLES.length]; example += 1; putAway(); $("read").focus(); });
+$("reading").addEventListener("input", goes);
+$("reading").addEventListener("submit", (e) => { e.preventDefault(); act(saveNote); });
+$("discard").addEventListener("click", () => { putAway(); $("note").focus(); });
+$("find-ours").addEventListener("input", ours);
+$("find-signals").addEventListener("input", signals);
+// The board may have moved the same replay on in another tab.
+document.addEventListener("visibilitychange", () => !document.hidden && view && act(async () => show(await api(at("/state")))));
+
+await act(async () => {
+  view = await api("/state");
+  if (seat !== DOCTOR && !view.hospitals[seat]) {
+    seat = DOCTOR;
+  }
+  $("seat").replaceChildren(el("option", { value: DOCTOR }, "The district doctor"), ...Object.entries(view.hospitals).map(([id, words]) => el("option", { value: id }, words)));
+  $("sign").replaceChildren(el("option", { value: "" }, "None"), ...Object.entries(view.signs).map(([id, words]) => el("option", { value: id }, upper(words))));
+  $("medicine").replaceChildren(el("option", { value: "" }, "Not named in the note"), ...view.medicines.map((m) => el("option", { value: m }, m)));
+  show(seat === DOCTOR ? view : await api(at("/state")));
+});

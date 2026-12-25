@@ -30,13 +30,13 @@ There are five datapacks: one per hospital and one for the district.
 | Watcher | closed | closed | reads, writes |
 | Auditor | closed | closed | reads |
 
-An agent reaches the memory only through its desk (`second_case/access.py`). The desk refuses a datapack or a kind of use that is not on the agent's list, and records the attempt. You can try it on the page under "Who can open what".
+An agent reaches the memory only through its desk (`second_case/access.py`). The desk refuses a datapack or a kind of use that is not on the agent's list, and records the attempt. You can try it on the board under "Five agents, and what each can open".
 
 In this demo all five datapacks belong to one Meko account, so the desk in our code is what keeps the agents apart. In real use each hospital would hold its own account and its own key.
 
 ## One alarm, step by step
 
-**Day 4, Civil Hospital.** The note reader removes the name, phone and record number, reads the note, and keeps it in the hospital's own memory (`memory_add`). The signal sharer sends this to the district and nothing else:
+**Day 4, Civil Hospital.** The note reader removes the name, phone and record number, reads the note, and keeps it in the hospital's own memory (`memory_add`). When a doctor writes the note at the desk, the doctor checks the reading first. Until then nothing is kept, and a correction goes into the hospital's own trail (`conversation_add_message`). The signal sharer sends this to the district and nothing else:
 
 > Day 4: a patient under 5 with almost no urine, after Zukovin batch ZK207. Seen at hospital civil.
 

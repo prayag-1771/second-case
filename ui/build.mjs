@@ -1,4 +1,4 @@
-// Builds the case board's page from ui/ into web/. The built files stay in the repository, so
+// Builds the board (ui/) and the desk (ui/desk/) into web/. The built files stay in the repository, so
 // running Second Case needs only Python. Usage: node ui/build.mjs [--watch]
 import { cp, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
@@ -19,14 +19,14 @@ const FONTS = {
 const LICENCES = { "archivo.txt": "@fontsource-variable/archivo", "kalam.txt": "@fontsource/kalam", "courier-prime.txt": "@fontsource/courier-prime" };
 
 await rm(OUT, { recursive: true, force: true });
-await mkdir(path.join(OUT, "fonts"), { recursive: true });
+await Promise.all(["fonts", "desk"].map((folder) => mkdir(path.join(OUT, folder), { recursive: true })));
 await Promise.all([
-  ...["index.html", "favicon.svg"].map((file) => cp(path.join(HERE, file), path.join(OUT, file))),
+  ...["index.html", "favicon.svg", "desk/index.html"].map((file) => cp(path.join(HERE, file), path.join(OUT, file))),
   ...Object.entries(FONTS).map(([name, from]) => cp(path.join(PACKAGES, from), path.join(OUT, "fonts", name))),
   ...Object.entries(LICENCES).map(([name, from]) => cp(path.join(PACKAGES, from, "LICENSE"), path.join(OUT, "fonts", name))),
 ]);
 const work = await context({
-  entryPoints: [path.join(HERE, "app.js"), path.join(HERE, "styles.css")], outdir: OUT, bundle: true, splitting: true, format: "esm", target: "es2022",
+  entryPoints: ["app.js", "styles.css", "desk/desk.js", "desk/desk.css"].map((file) => path.join(HERE, file)), outbase: HERE, outdir: OUT, bundle: true, splitting: true, format: "esm", target: "es2022",
   minify: true, legalComments: "eof", chunkNames: "chunks/[name]-[hash]", external: ["*.woff2"], logLevel: "info",
 });
 if (process.argv.includes("--watch")) {

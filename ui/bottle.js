@@ -201,7 +201,7 @@ export class Bottle {
 
   listen() {
     new ResizeObserver(() => { this.sized = false; this.stir(); }).observe(this.holder);
-    new IntersectionObserver(([e]) => { this.seen = e.isIntersecting; this.stir(); }).observe(this.holder);
+    new IntersectionObserver((changes) => { this.seen = changes.at(-1).isIntersecting; this.stir(); }).observe(this.holder);
     let held = null;
     const canvas = this.renderer.domElement;
     canvas.addEventListener("pointerdown", (event) => { held = { x: event.clientX, pull: this.pull }; canvas.setPointerCapture(event.pointerId); gsap.killTweensOf(this, "pull"); });

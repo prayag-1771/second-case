@@ -9,7 +9,7 @@ import base64
 import hashlib
 import secrets
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from .access import DISTRICT, Desk, NotAllowed, Packs, notes_of
 from .meko import MekoError
@@ -96,6 +96,7 @@ class District:
         self.alarms: dict[str, Alarm] = {}
         self.signal_memory: dict[str, str] = {}
         self.usage = {"model": 0}
+        self.readings: dict[str, Facts] = {}  # notes that were read, but not saved yet
         self.lock = threading.RLock()
 
     def desk(self, agent: str, hospital: str | None = None) -> Desk:
@@ -107,12 +108,26 @@ class District:
 
     # From note to signal, inside one hospital ---------------------------------------------
 
-    def admit(self, hospital: str, note: str, day: int) -> Case:
+    def read(self, note: str) -> tuple[str, Facts]:
+        """Read a note and keep nothing in the memory, so its doctor can check the reading first."""
+        clean = without_identity(note)
+        if clean not in self.readings:
+            facts = read_note(clean, self.model)
+            if len(self.readings) >= 20:
+                self.readings.clear()
+            self.readings[clean] = facts
+        return clean, self.readings[clean]
+
+    def admit(self, hospital: str, note: str, day: int, checked: dict | None = None) -> Case:
+        """Keep a patient's note. `checked` has the sign, medicine, batch and age as the doctor left them."""
         if hospital not in self.hospitals:
             raise ValueError("Unknown hospital")
         with self.lock:
-            clean = without_identity(note)
-            facts = read_note(clean, self.model)
+            clean, facts = self.read(note)
+            self.readings.pop(clean, None)
+            changed = [k for k, v in (checked or {}).items() if getattr(facts, k) != v]
+            facts = replace(facts, **{k: checked[k] for k in changed})
+            seen = "" if checked is None else f" The doctor corrected: {', '.join(changed)}." if changed else " The doctor checked it."
             case = Case(secrets.token_hex(4).upper(), hospital, day, clean, facts)
             self.cases[case.id] = case
             pack = notes_of(hospital)
@@ -122,7 +137,7 @@ class District:
             reader.call("memory_add", pack, text=f"Day {day}, case {case.id}: {clean}", conversation_id=case.thread, metadata={"case": case.id, "day": day})
             reader.write_turn(
                 pack, case.thread, "Read this note.", f"Found: {found}. Medicine: {facts.medicine or 'not named'}. Batch: {facts.batch or 'not named'}.",
-                f"Read by {facts.read_by}. The name, phone and record number were removed first.",
+                f"Read by {facts.read_by}. The name, phone and record number were removed first.{seen}",
                 ["Remove the identity", "Read the note", "Keep it in this hospital's own memory"], facts.asdict())
             if facts.tokens:
                 self.usage["model"] += facts.tokens

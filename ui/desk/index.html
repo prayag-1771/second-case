@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The desk | Second Case</title>
+  <meta name="description" content="Write a doctor's note, check what the agents read, answer their questions, and decide the alarms that wait.">
+  <meta name="theme-color" content="#14493c">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/desk/desk.css">
+  <script type="module" src="/desk/desk.js"></script>
+</head>
+<body>
+  <a class="skip" href="#title">Skip to the desk</a>
+  <header class="bar">
+    <a class="brand" href="/">Second Case</a>
+    <label class="seat" for="seat"><span>You are at</span><select id="seat"></select></label>
+    <a class="board" href="/">Replay board</a>
+  </header>
+  <div class="practice" role="region" aria-label="Practice district">
+    <p class="leaf"><span>Day</span> <b id="day">0</b></p>
+    <p class="about" id="about">Practice district. Every patient, hospital, shop and medicine here is invented.</p>
+    <p class="news" id="news" role="status"></p>
+    <div class="row"><button type="button" id="next">Next patient</button><button type="button" class="plain" id="restart">Start again</button></div>
+  </div>
+
+  <main>
+    <div class="title">
+      <h1 id="title" tabindex="-1">The desk</h1>
+      <p id="summary"></p>
+    </div>
+    <section class="card empty" id="empty" hidden>
+      <h2>No patients yet</h2>
+      <p>Write a note as one of the hospitals, or fill the district with its first 8 days: nine invented patients at four hospitals.</p>
+      <button type="button" class="main" id="fill">Fill in 8 days</button>
+    </section>
+
+    <div class="hospital" id="hospital" hidden>
+      <div class="stack">
+      <section class="card new" aria-labelledby="new-title">
+        <h2 id="new-title">New patient</h2>
+        <form id="note-form">
+          <label for="note">Doctor's note, in English, Hindi or both</label>
+          <textarea id="note" rows="4" maxlength="2000" minlength="3" required placeholder="4y F, no urine since last night, swelling of face. Zukovin syrup, batch ZK 207"></textarea>
+          <div class="row"><button class="main" id="read">Read the note</button><button type="button" class="plain" id="example">Use an example</button></div>
+        </form>
+        <form id="reading" hidden>
+          <h3 id="reading-title" tabindex="-1">Is this right?</h3>
+          <p id="read-by"></p>
+          <div class="fields">
+            <label for="sign">Serious sign<select id="sign"></select></label>
+            <label for="medicine">Medicine<select id="medicine"></select></label>
+            <label for="batch">Batch number<input id="batch" maxlength="14" autocomplete="off" placeholder="Not known"></label>
+            <label for="age">Age in years<input id="age" type="number" min="0" max="119" inputmode="numeric" placeholder="Not known"></label>
+          </div>
+          <dl class="goes">
+            <div><dt>Stays in this hospital</dt><dd id="stays"></dd></div>
+            <div><dt>Goes to the district</dt><dd id="leaves"></dd></div>
+          </dl>
+          <div class="row"><button class="main" id="save">Save</button><button type="button" class="plain" id="discard">Do not save</button></div>
+        </form>
+        <div class="saved" id="saved" role="status"></div>
+      </section>
+      <section class="card ours" aria-labelledby="ours-title">
+        <div class="over"><h2 id="ours-title">Our patients</h2><label for="find-ours">Find <input id="find-ours" type="search" placeholder="Medicine, sign or day"></label></div>
+        <p class="fine">These notes are kept in this hospital's own memory. No other hospital can open them.</p>
+        <table class="long" id="ours"></table>
+      </section>
+      </div>
+      <div class="stack">
+        <section class="card ask" id="questions" aria-labelledby="questions-title" hidden>
+          <h2 id="questions-title">The agents ask</h2>
+          <div id="asked"></div>
+        </section>
+        <section class="card holds" id="holds" aria-labelledby="holds-title">
+          <h2 id="holds-title">Medicines to stop</h2>
+          <div id="held"></div>
+        </section>
+      </div>
+    </div>
+
+    <div class="doctor" id="doctor" hidden>
+      <nav class="card queue" aria-label="Alarms" id="queue"></nav>
+      <section class="card file" id="alarm" aria-labelledby="alarm-title"></section>
+      <section class="card wide" aria-labelledby="signals-title">
+        <div class="over"><h2 id="signals-title">All signals</h2><label for="find-signals">Find <input id="find-signals" type="search" placeholder="Medicine, hospital or day"></label></div>
+        <p class="fine">This is all the district knows. Names, phone numbers and notes stay at each hospital.</p>
+        <table class="long" id="signals"></table>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <p id="setup"></p>
+    <p>This is not a medical device and must not be used to treat anyone.</p>
+    <p><a href="/">See the replay board</a> <a href="https://github.com/prayag-1771/second-case">Read the code on GitHub</a></p>
+  </footer>
+</body>
+</html>

@@ -180,6 +180,33 @@ def test_web_app_keeps_notes_inside_their_hospital():
     assert not web.get("/api/state?viewer_name=civil").json()["alarms"][0]["letter"]
 
 
+def test_the_doctor_checks_a_reading_before_anything_is_kept():
+    from fastapi.testclient import TestClient
+
+    from second_case.app import create_app
+
+    web = TestClient(create_app())
+    web.get("/api/state")
+    note = "Name: Rohan Demo, 4y M, ph 99999 00027. Dry nappies for two days, had a cough syrup, b no ZK 207."
+    read = web.post("/api/read", json={"hospital": "civil", "note": note}).json()
+    assert (read["sign"], read["medicine"], read["batch"], read["age"]) == ("", "", "ZK207", 4) and "Rohan" not in read["note"]
+    before = web.get("/api/state?viewer_name=civil").json()
+    assert not before["cases"] and before["calls"]["total"] == 0  # reading alone asks the shared memory nothing
+    # The rules missed the sign. The doctor puts it right, and only the fixed fields go out.
+    checked = {"sign": "kidney", "medicine": "Zukovin", "batch": "zk-207", "age": 4}
+    case = web.post("/api/notes", json={"hospital": "civil", "note": note, "checked": checked}).json()["cases"][0]
+    assert (case["sign"], case["medicine"], case["batch"], case["age"]) == ("almost no urine", "Zukovin", "ZK207", "under 5")
+    assert web.post("/api/notes", json={"hospital": "civil", "note": note, "checked": {**checked, "medicine": "Rohan"}}).status_code == 422
+    assert web.post("/api/read", json={"hospital": "district", "note": note}).status_code == 403
+
+
+def test_a_correction_is_written_into_the_hospitals_own_trail():
+    d = district()
+    case = d.admit("asha", "4y F, nil urine output, Febzano given", 3, {"sign": "kidney", "medicine": "Zukovin", "batch": "", "age": 4})
+    said = next(c for c in d.meko.data["conversations"].values() if c["id"] == case.thread)["messages"][0]["reasoning"]
+    assert said.endswith("The doctor corrected: medicine.") and case.signal.medicine == "Zukovin"
+
+
 def test_visitors_do_not_see_or_count_each_others_cases():
     from fastapi.testclient import TestClient
 

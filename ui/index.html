@@ -21,7 +21,7 @@
       <div class="dado" aria-hidden="true"></div>
       <header class="top">
         <h1>Second Case</h1>
-        <label class="place" for="viewer"><span>You are at</span><select id="viewer"></select></label>
+        <a class="open" href="/desk/">Open the desk</a>
       </header>
       <div class="things">
         <div class="calendar" id="calendar" role="img" aria-label="Day 1"></div>
@@ -45,7 +45,16 @@
       </div>
     </section>
 
-    <section class="desk" id="desk" aria-label="The desk"></section>
+    <section class="use" aria-labelledby="use-title">
+      <div class="head">
+        <h2 id="use-title">The board is a replay. The desk is the tool.</h2>
+        <p>A plain page for the people who would use this every day. It opens on the same patients as the board.</p>
+      </div>
+      <div class="doors">
+        <a class="way" href="/desk/?at=civil"><strong>At a hospital</strong><span>Write a doctor's note, check what the agents read, answer their questions, and see which medicines to stop.</span></a>
+        <a class="way" href="/desk/?at=district"><strong>For the district doctor</strong><span>See which alarms wait, what counted and what was left out, then confirm and write the letter, or turn it down.</span></a>
+      </div>
+    </section>
 
     <section class="leaves" id="leaves" aria-labelledby="leaves-title">
       <div class="head">

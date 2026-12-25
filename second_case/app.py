@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 import threading
 from collections import Counter, OrderedDict
@@ -20,13 +21,14 @@ from pydantic import BaseModel, Field
 from .access import DISTRICT, RULES, notes_of
 from .district import District, alone
 from .meko import CLOUD_URL, LocalMeko, MekoCloud, MekoError
-from .reader import SIGNS, Model
+from .reader import MEDICINES, SIGNS, Model
 from .records import Records
 
 ROOT = Path(__file__).parents[1]
 DATA = json.loads((ROOT / "data/district.json").read_text(encoding="utf-8"))
 DOCTOR = "district"
 MOST_NOTES = 120  # in one replay
+MOST_READS = 240  # notes read before saving, in one replay
 
 
 class Desk:
@@ -46,14 +48,15 @@ class Desk:
                 self.district.packs.ids = self.desks.packs  # the same datapacks for everyone, so look them up once
             self.next = 0
             self.day = 0
+            self.reads = 0
 
-    def admit(self, hospital: str, note: str, day: int):
+    def admit(self, hospital: str, note: str, day: int, checked: dict | None = None):
         if len(self.district.cases) >= MOST_NOTES:
             raise HTTPException(409, "This replay is full. Start again to add more notes.")
         if not self.district.cases:  # not on opening the page, so a visit that plays nothing asks Meko nothing
             self.district.teach("guide.md", (ROOT / "data/guide.md").read_bytes())
         self.day = max(self.day, day)
-        self.district.admit(hospital, note, self.day)
+        self.district.admit(hospital, note, self.day, checked)
 
     def leave(self):
         if self.records:
@@ -119,13 +122,23 @@ def state(desk: Desk, viewer: str) -> dict:
     return {
         "day": desk.day, "lastDay": DATA["last_day"], "nextDay": upcoming, "hospitals": d.hospitals, "viewer": viewer, "cases": cases,
         "visits": visits, "alarms": alarms, "aloneDay": alone(signals), "patients": len(d.cases),
+        "signs": {k: s["name"] for k, s in SIGNS.items()}, "medicines": MEDICINES,
         "memory": d.meko.name, "records": d.records.kind, "model": d.model.name if d.model else "", "usage": d.usage, "refused": len(d.refusals), "calls": calls,
     }
+
+
+class Checked(BaseModel):
+    """The reading as the doctor left it. Only these fields can go into a signal."""
+    sign: str = ""
+    medicine: str = ""
+    batch: str = Field(default="", max_length=14)
+    age: int | None = Field(default=None, ge=0, le=119)
 
 
 class Note(BaseModel):
     hospital: str
     note: str = Field(min_length=3, max_length=2000)
+    checked: Checked | None = None
 
 
 class Answer(BaseModel):
@@ -201,13 +214,30 @@ def create_app() -> FastAPI:
         desk.restart()
         return state(desk, viewer(viewer_name))
 
+    def at_a_hospital(name: str) -> None:
+        if viewer(name) == DOCTOR:
+            raise HTTPException(403, "Only a hospital can admit a patient")
+
+    @app.post("/api/read")
+    def read_first(desk: MyDesk, note: Note):
+        """What the agents read in a note. Nothing is kept or shared until the doctor saves it."""
+        at_a_hospital(note.hospital)
+        if desk.reads >= MOST_READS:
+            raise HTTPException(409, "This replay is full. Start again to add more notes.")
+        desk.reads += 1
+        clean, facts = desk.district.read(note.note)
+        return {"note": clean, "sign": facts.sign, "medicine": facts.medicine, "batch": facts.batch, "age": facts.age, "readBy": facts.read_by}
+
     @app.post("/api/notes")
     def add(desk: MyDesk, note: Note):
-        viewer(note.hospital)
-        if note.hospital == DOCTOR:
-            raise HTTPException(403, "Only a hospital can admit a patient")
+        at_a_hospital(note.hospital)
+        checked = note.checked.model_dump() if note.checked else None
+        if checked:
+            if checked["sign"] not in ("", *SIGNS) or checked["medicine"] not in ("", *MEDICINES):
+                raise HTTPException(422, "Choose the sign and the medicine from the lists")
+            checked["batch"] = re.sub(r"[^A-Z0-9]", "", checked["batch"].upper())
         with desk.lock:
-            desk.admit(note.hospital, note.note, 1)
+            desk.admit(note.hospital, note.note, 1, checked)
             return state(desk, note.hospital)
 
     @app.post("/api/cases/{case_id}/answer")
