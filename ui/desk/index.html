@@ -12,11 +12,11 @@
   <meta property="og:image" content="https://second-case.vercel.app/preview.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="A hospital notice board on day 8. A red thread joins two notes from two hospitals: the same syrup and the same serious sign. The headline says: This is the second case.">
+  <meta property="og:image:alt" content="A timeline of four hospitals on day 8. A red line joins two cases at two hospitals: the same syrup, the same batch and the same serious sign. The headline says: Second similar case, a doctor is called.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="theme-color" content="#14493c">
+  <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/public-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/desk/desk.css">
   <script type="module" src="/desk/desk.js"></script>
 </head>
@@ -25,10 +25,10 @@
   <header class="bar">
     <a class="brand" href="/">Second Case</a>
     <label class="seat" for="seat"><span>You are at</span><select id="seat" disabled></select></label>
-    <a class="board" href="/">Replay board</a>
+    <a class="back" href="/">Replay</a>
   </header>
   <div class="practice" role="region" aria-label="Practice district">
-    <p class="leaf"><span>Day</span> <b id="day">0</b></p>
+    <p class="day" id="day">Day 0</p>
     <p class="about" id="about">Practice district. Every patient, hospital, shop and medicine here is invented.</p>
     <p class="news" id="news" role="status"></p>
     <div class="row"><button type="button" id="next">Next patient</button><button type="button" class="plain" id="restart">Start again</button></div>
@@ -95,6 +95,7 @@
       <section class="card wide" aria-labelledby="signals-title">
         <div class="over"><h2 id="signals-title">All signals</h2><label for="find-signals">Find <input id="find-signals" type="search" placeholder="Medicine, hospital or day"></label></div>
         <p class="fine">This is all the district knows. Names, phone numbers and notes stay at each hospital.</p>
+        <div class="timeline" id="timeline" role="group" aria-label="Signals and visits, day by day"></div>
         <table class="long" id="signals"></table>
       </section>
     </div>
@@ -103,7 +104,7 @@
   <footer>
     <p id="setup"></p>
     <p>This is not a medical device and must not be used to treat anyone.</p>
-    <p><a href="/">See the replay board</a> <a href="https://github.com/prayag-1771/second-case">Read the code on GitHub</a></p>
+    <p><a href="/">See the replay</a> <a href="https://github.com/prayag-1771/second-case">Read the code on GitHub</a></p>
   </footer>
 </body>
 </html>

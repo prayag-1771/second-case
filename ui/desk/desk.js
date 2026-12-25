@@ -1,8 +1,10 @@
 // The desk: the tool itself. A hospital writes notes and answers its agents here, and the
-// district's doctor decides the alarms. The board at / shows the same patients as a story.
+// district's doctor decides the alarms. The replay at / shows the same patients day by day.
 import { api, EMPTY, runsOn, wake } from "../api.js";
-import { $, el, paperOf } from "../dom.js";
+import { calling, comparison } from "../compare.js";
+import { $, el, many, product, row, status, table, upper } from "../dom.js";
 import { crossed, inked } from "../ink.js";
+import { Timeline } from "../timeline.js";
 
 const DOCTOR = "district";
 const WAITING = "waiting for a doctor";
@@ -17,6 +19,7 @@ const asked = new URLSearchParams(location.search);
 let view = null;
 let seat = asked.get("at") || DOCTOR;
 let chosen = asked.get("alarm") || ""; // the alarm that is open at the doctor's desk
+let picked = ""; // the signal that was chosen on the timeline
 let typed = ""; // the note being checked, as it was typed
 let busy = false;
 let example = 0;
@@ -25,25 +28,14 @@ const trails = new Map(); // what the auditor read back about an alarm
 
 // Small words ------------------------------------------------------------------------------
 
-const upper = (text) => text.replace(/^./, (c) => c.toUpperCase());
-const many = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
 const at = (path) => `${path}?viewer_name=${encodeURIComponent(seat)}`;
 const name = (hospital) => view.hospitals[hospital];
 const byId = (id) => view.cases.find((c) => c.id === id);
-const product = ({ medicine, batch }) => `${medicine}${batch ? ` batch ${batch}` : ""}`;
 const alarmOf = (id) => view.alarms.findLast((a) => a.cases.includes(id));
 const patient = (c) => (c.age === "unknown" ? "Age not known" : upper(c.age));
-const place = (hospital) => el("span", { className: "place", "--paper": paperOf(view, hospital) }, name(hospital));
-const status = (kind, text) => el("span", { className: `status ${kind}` }, text);
 const link = (text, work) => el("button", { type: "button", className: "link", onclick: () => act(work) }, text);
 const toDoctor = (alarm) => (seat === DOCTOR ? "" : link("Go to the district doctor", () => move(DOCTOR, alarm.id)));
 const band = (age) => (age === "" ? "of unknown age" : age < 5 ? "under 5" : age <= 12 ? "5 to 12" : "over 12");
-
-const row = (heads, values, className) => el("tr", { className }, values.map((v, i) => el("td", { "data-th": heads[i] }, v)));
-const table = (heads, rows, none) => [
-  el("thead", {}, el("tr", {}, heads.map((h) => el("th", { scope: "col" }, h)))),
-  el("tbody", {}, rows.length ? rows : el("tr", {}, el("td", { className: "none", colSpan: heads.length }, none))),
-];
 
 /** The line at the top that says what has just happened, with a way to go there. */
 function say(text, go = "") {
@@ -130,8 +122,8 @@ function ours() {
   const heads = ["Day", "Patient", "Serious sign", "Medicine", "Batch", "Result"];
   const says = (c) => {
     const alarm = alarmOf(c.id);
-    return !c.serious ? status("kept", "Kept here") : !c.medicine ? status("ask", "Signal sent, medicine missing") : !alarm ? status("sent", "Signal sent, no match yet")
-      : alarm.state === "turned down" ? status("kept", "Matched, then turned down by the doctor") : status("alarm", alarm.state === WAITING ? "Matches others, a doctor is checking" : "Matches a confirmed alarm");
+    return !c.serious ? status("", "Kept here") : !c.medicine ? status("ask", "Signal sent, medicine missing") : !alarm ? status("sent", "Signal sent, no match yet")
+      : alarm.state === "turned down" ? status("", "Matched, then turned down by the doctor") : status("alarm", alarm.state === WAITING ? "Matches others, a doctor is checking" : "Matches a confirmed alarm");
   };
   const rows = view.cases.filter((c) => c.mine && (!find || `day ${c.day} ${c.sign} ${c.medicine} ${c.batch} ${c.note}`.toLowerCase().includes(find))).sort((a, b) => b.day - a.day)
     .flatMap((c) => [row(heads, [c.day, patient(c), c.sign ? upper(c.sign) : "None", c.medicine || "Not named", c.batch, says(c)]), el("tr", { className: "more" }, el("td"), el("td", { colSpan: 5 }, c.note))]);
@@ -211,8 +203,9 @@ function doctor() {
   $("summary").textContent = `${waiting.length ? `${many(waiting.length, "alarm")} ${waiting.length === 1 ? "waits" : "wait"} for your decision` : "Nothing waits for your decision"}.${view.cases.length ? ` ${many(view.cases.length, "signal")} from ${many(new Set(view.cases.map((c) => c.hospital)).size, "hospital")}.` : ""}`;
   const list = (title, alarms, none, kind) => [el("h2", {}, title), alarms.length ? el("ul", {}, alarms.map((a) => el("li", {}, el("button", { type: "button", "aria-current": a.id === chosen ? "true" : null, onclick: () => { chosen = a.id; render(); $("alarm-title").focus(); } },
     el("b", {}, product(a)), el("span", {}, `${upper(a.sign)}, ${many(a.cases.length, "patient")} at ${many(a.hospitals, "hospital")}`), status(kind(a), a.state === WAITING ? `Since day ${a.day}` : upper(a.state)))))) : el("p", {}, none)];
-  $("queue").replaceChildren(...list("Waiting for you", waiting, "Nothing is waiting.", () => "alarm"), ...list("Decided", decided, "Nothing yet.", (a) => (a.state === "confirmed" ? "sent" : "kept")));
+  $("queue").replaceChildren(...list("Waiting for you", waiting, "Nothing is waiting.", () => "alarm"), ...list("Decided", decided, "Nothing yet.", (a) => (a.state === "confirmed" ? "done" : "")));
   detail();
+  timeline.show(view);
   signals();
 }
 
@@ -230,14 +223,13 @@ function detail() {
     return;
   }
   const matched = a.cases.map(byId).filter(Boolean).sort((x, y) => x.day - y.day);
-  const heads = ["Day", "Hospital", "Patient", "Batch"];
   const why = el("div", { className: "why" }, el("p", {}, "Reading the trail from the shared memory…"));
   box.replaceChildren(
-    el("div", { className: "top" }, el("h2", { id: "alarm-title", tabIndex: -1 }, product(a)),
+    el("div", { className: a.state === WAITING ? "top waits" : "top" }, el("h2", { id: "alarm-title", tabIndex: -1 }, product(a)),
       el("p", {}, `${upper(a.sign)} in ${many(a.cases.length, "patient")} at ${many(a.hospitals, "hospital")}${matched.length > 1 ? `, from day ${matched[0].day} to day ${matched.at(-1).day}` : ""}.`)),
-    el("div", {}, decision(a), el("h3", {}, "Patients that match"), el("table", {}, table(heads, matched.map((c) => row(heads, [c.day, place(c.hospital), patient(c), c.batch || "Not known"])), "")),
-      el("h3", {}, "Why you were called"), why),
-    el("div", {}, a.letter ? letter(a) : "", shops(a), guide(a, "h3")));
+    el("div", { className: "evidence" }, el("h3", {}, "Why you were called"), why),
+    el("div", {}, decision(a), a.letter ? letter(a) : ""),
+    el("div", {}, guide(a, "h3"), shops(a)));
   const fill = (steps) => { trails.set(key, steps); why.replaceChildren(...reasons(steps)); };
   if (trails.has(key)) {
     fill(trails.get(key));
@@ -247,16 +239,14 @@ function detail() {
 }
 
 function reasons(steps) {
-  const step = steps.findLast((s) => s.metadata?.counted?.length);
+  const step = calling(steps);
   if (!step) {
     return [el("p", {}, "The shared memory holds no steps for this alarm.")];
   }
-  const out = (step.metadata.left_out || []).map((o) => [byId(o.case), o.why]).filter(([c]) => c);
   const before = steps.filter((s) => s !== step && s.metadata?.day);
-  return [el("p", {}, step.reasoning),
-    out.length ? [el("p", {}, el("b", {}, "Left out of the count:")), el("ul", { className: "out" }, out.map(([c, why]) => el("li", {}, place(c.hospital), `, day ${c.day}: ${why}`)))] : "",
+  return [el("p", {}, step.reasoning), comparison(view, step.metadata, true),
     el("details", {}, el("summary", {}, "Every step the watcher took"), el("ol", {}, step.plan.map((p) => el("li", {}, p))),
-      before.length ? el("ul", { className: "earlier" }, before.map((s) => el("li", {}, el("b", {}, `Day ${s.metadata.day}: `), s.output))) : "")].flat();
+      before.length ? el("ul", { className: "earlier" }, before.map((s) => el("li", {}, el("b", {}, `Day ${s.metadata.day}: `), s.output))) : "")];
 }
 
 function decision(a) {
@@ -304,13 +294,13 @@ function guide(a, heading) {
 
 function signals() {
   const find = $("find-signals").value.trim().toLowerCase();
-  const heads = ["Day", "Hospital", "Patient", "Serious sign", "Medicine", "Batch", "Result"];
+  const heads = ["Case", "Day", "Hospital", "Patient", "Serious sign", "Medicine", "Batch", "Result"];
   const says = (c) => {
     const alarm = alarmOf(c.id);
-    return !c.medicine ? status("ask", "Medicine missing, the hospital was asked") : alarm ? status(alarm.state === "turned down" ? "kept" : "alarm", `Counted in the ${alarm.medicine} alarm`) : status("sent", "No match yet");
+    return !c.medicine ? status("ask", "Medicine missing, the hospital was asked") : alarm ? status(alarm.state === "turned down" ? "" : "alarm", `Counted in the ${alarm.medicine} alarm`) : status("sent", "No match yet");
   };
-  const rows = view.cases.filter((c) => !find || `day ${c.day} ${name(c.hospital)} ${c.sign} ${c.medicine} ${c.batch}`.toLowerCase().includes(find)).sort((a, b) => b.day - a.day)
-    .map((c) => row(heads, [c.day, place(c.hospital), patient(c), upper(c.sign), c.medicine || "Not known", c.batch, says(c)]));
+  const rows = view.cases.filter((c) => !find || `day ${c.day} ${c.id} ${name(c.hospital)} ${c.sign} ${c.medicine} ${c.batch}`.toLowerCase().includes(find)).sort((a, b) => b.day - a.day)
+    .map((c) => row(heads, [el("td", {}, el("code", {}, c.id)), c.day, name(c.hospital), patient(c), upper(c.sign), c.medicine || "Not known", c.batch, says(c)], c.id === picked ? "picked" : ""));
   $("signals").replaceChildren(...table(heads, rows, find ? "No signal matches that." : "No signals yet."));
 }
 
@@ -318,7 +308,7 @@ function signals() {
 
 function render() {
   $("seat").value = seat;
-  $("day").textContent = view.day;
+  $("day").replaceChildren("Day ", el("b", {}, view.day), ` of ${view.lastDay}`);
   $("next").disabled = view.nextDay === null;
   $("next").textContent = view.nextDay === null ? "No more patients" : "Next patient";
   $("restart").hidden = !view.patients;
@@ -400,7 +390,7 @@ async function fill() {
 }
 
 async function restart() {
-  chosen = "";
+  chosen = picked = "";
   trails.clear();
   show(await api(at("/restart"), {}));
   putAway();
@@ -410,6 +400,13 @@ async function restart() {
 
 // Start ------------------------------------------------------------------------------------
 
+/** The same timeline as on the front page. A mark leads to its line in the table below. */
+const timeline = new Timeline($("timeline"), { tracks: false, open: (id) => {
+  picked = id;
+  $("find-signals").value = "";
+  signals();
+  $("signals").querySelector(".picked").scrollIntoView({ block: "center" });
+} });
 $("seat").addEventListener("change", (e) => { const to = e.target.value; act(() => move(to)); });
 $("next").addEventListener("click", () => act(nextPatient, $("next"), "Reading the note…"));
 $("restart").addEventListener("click", () => act(restart));
@@ -422,7 +419,7 @@ $("reading").addEventListener("submit", (e) => { e.preventDefault(); act(saveNot
 $("discard").addEventListener("click", () => { putAway(); $("note").focus(); });
 $("find-ours").addEventListener("input", ours);
 $("find-signals").addEventListener("input", signals);
-// The board may have moved the same replay on in another tab.
+// The front page may have moved the same replay on in another tab.
 document.addEventListener("visibilitychange", () => !document.hidden && view && act(async () => show(await api(at("/state")))));
 
 if (!EMPTY.hospitals[seat]) {

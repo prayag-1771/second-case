@@ -1,4 +1,4 @@
-// Builds the board (ui/) and the desk (ui/desk/) into web/. The built files stay in the repository, so
+// Builds the replay (ui/) and the desk (ui/desk/) into web/. The built files stay in the repository, so
 // running Second Case needs only Python. vercel.json is for the public copy: the pages there, and the
 // server on Render. Usage: node ui/build.mjs [--watch]
 import { cp, mkdir, rm } from "node:fs/promises";
@@ -10,14 +10,12 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, "../web");
 const PACKAGES = path.join(HERE, "../node_modules");
 const FONTS = {
-  "archivo.woff2": "@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2",
-  "kalam-latin.woff2": "@fontsource/kalam/files/kalam-latin-400-normal.woff2",
-  "kalam-latin-bold.woff2": "@fontsource/kalam/files/kalam-latin-700-normal.woff2",
-  "kalam-devanagari.woff2": "@fontsource/kalam/files/kalam-devanagari-400-normal.woff2",
-  "courier-prime.woff2": "@fontsource/courier-prime/files/courier-prime-latin-400-normal.woff2",
-  "courier-prime-bold.woff2": "@fontsource/courier-prime/files/courier-prime-latin-700-normal.woff2",
+  "public-sans.woff2": "@fontsource-variable/public-sans/files/public-sans-latin-wght-normal.woff2",
+  "source-code-pro.woff2": "@fontsource-variable/source-code-pro/files/source-code-pro-latin-wght-normal.woff2",
+  "noto-sans-devanagari.woff2": "@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-400-normal.woff2",
+  "noto-sans-devanagari-bold.woff2": "@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-600-normal.woff2",
 };
-const LICENCES = { "archivo.txt": "@fontsource-variable/archivo", "kalam.txt": "@fontsource/kalam", "courier-prime.txt": "@fontsource/courier-prime" };
+const LICENCES = { "public-sans.txt": "@fontsource-variable/public-sans", "source-code-pro.txt": "@fontsource-variable/source-code-pro", "noto-sans-devanagari.txt": "@fontsource/noto-sans-devanagari" };
 
 await rm(OUT, { recursive: true, force: true });
 await Promise.all(["fonts", "desk"].map((folder) => mkdir(path.join(OUT, folder), { recursive: true })));
@@ -28,7 +26,7 @@ await Promise.all([
 ]);
 const work = await context({
   entryPoints: ["app.js", "styles.css", "desk/desk.js", "desk/desk.css"].map((file) => path.join(HERE, file)), outbase: HERE, outdir: OUT, bundle: true, splitting: true, format: "esm", target: "es2022",
-  minify: true, legalComments: "eof", chunkNames: "chunks/[name]-[hash]", external: ["*.woff2"], logLevel: "info",
+  minify: true, legalComments: "eof", chunkNames: "chunks/[name]-[hash]", external: ["*.woff2", "*.svg"], logLevel: "info",
 });
 if (process.argv.includes("--watch")) {
   await work.watch();

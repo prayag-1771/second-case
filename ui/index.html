@@ -12,104 +12,96 @@
   <meta property="og:image" content="https://second-case.vercel.app/preview.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="A hospital notice board on day 8. A red thread joins two notes from two hospitals: the same syrup and the same serious sign. The headline says: This is the second case.">
+  <meta property="og:image:alt" content="A timeline of four hospitals on day 8. A red line joins two cases at two hospitals: the same syrup, the same batch and the same serious sign. The headline says: Second similar case, a doctor is called.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="theme-color" content="#d3e6da">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css">
-  <script type="module" src="app.js"></script>
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/public-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <a class="skip" href="#headline">Skip to the case</a>
+  <a class="skip" href="#replay">Skip to the replay</a>
+  <header class="bar">
+    <a class="brand" href="/">Second Case</a>
+    <nav aria-label="On this page"><a href="#replay">Replay</a><a href="#privacy">Privacy</a><a href="#trail">Decision trail</a><a href="#memory">Shared memory</a><a href="#evidence">Evidence</a><a href="https://github.com/prayag-1771/second-case">Code</a></nav>
+    <a class="button main" href="/desk/">Open the desk</a>
+  </header>
   <main>
-    <section class="wall" id="wall" data-state="quiet" aria-label="The case board">
-      <div class="beam" aria-hidden="true"></div>
-      <div class="dado" aria-hidden="true"></div>
-      <header class="top">
-        <h1>Second Case</h1>
-        <a class="open" href="/desk/">Open the desk</a>
-      </header>
-      <div class="things">
-        <div class="calendar" id="calendar" role="img" aria-label="Day 1"></div>
-        <div class="bottle" id="bottle" role="img" aria-label="A brown medicine bottle. The label shows what the agents know."></div>
+    <section class="intro">
+      <h1><span>The first case is a mystery.</span> <span>The second should be an alarm.</span></h1>
+      <div>
+        <p class="lead">Each hospital has a team of agents, and all of them share one governed memory. Patient notes stay in their hospital. When a second similar case appears anywhere in the district, a doctor is called.</p>
+        <p class="soft">In September 2025, a contaminated cough syrup gave children in Chhindwara, India, kidney failure. They were taken to several hospitals, and about a month passed between the first death and the ban on its sale. Sources: <a href="https://www.newslaundry.com/2025/10/07/4-ml-of-poison-four-times-a-day-inside-the-coldrif-tragedy-that-took-17-children-2">Newslaundry</a>, <a href="https://newsonair.gov.in/madhya-pradesh-bans-coldrif-cough-syrup-following-childrens-deaths-from-kidney-failure/">All India Radio</a>.</p>
       </div>
-      <div class="words">
-        <div aria-live="polite">
-          <h2 id="headline" class="long">The first case is a mystery. The second should be an alarm.</h2>
-          <p id="subline">Four hospitals share one memory. Watch their agents catch a bad cough syrup at the second sick child.</p>
+    </section>
+
+    <section class="console" id="replay" data-state="quiet" aria-labelledby="headline">
+      <div class="strip">
+        <p class="day" id="day"></p>
+        <div class="words" aria-live="polite">
+          <h2 id="headline">24 days at four hospitals</h2>
+          <p id="subline">Watch what the agents do with each doctor's note. Every patient, hospital and medicine here is invented.</p>
         </div>
         <div class="act" id="act"></div>
       </div>
-      <figure class="board" id="board">
-        <div class="lamp" aria-hidden="true"><i></i></div>
-        <div class="felt" id="felt"></div>
-        <figcaption class="tracks" id="tracks"></figcaption>
-      </figure>
-      <div class="calls" aria-label="Calls to the shared memory">
-        <p id="calls-sum"></p>
-        <ol id="calls"></ol>
-      </div>
+      <div class="timeline" id="timeline" role="group" aria-label="Timeline of the four hospitals"></div>
+      <section class="log" aria-labelledby="log-title">
+        <div class="log-head"><h3 id="log-title">Calls to the shared memory</h3><p id="log-sum"></p></div>
+        <div class="log-body"><table id="log"></table></div>
+      </section>
     </section>
 
     <section class="use" aria-labelledby="use-title">
+      <div><h2 id="use-title">Work with it yourself</h2><p>The desk is the page for daily work. It opens on the same patients as the replay.</p></div>
+      <a href="/desk/?at=civil"><b>At a hospital</b><span>Write a doctor's note, check what the agents read, answer their questions, and see which medicines to stop.</span></a>
+      <a href="/desk/?at=district"><b>As the district doctor</b><span>See which alarms wait and why, then confirm and print the letter, or turn the alarm down.</span></a>
+    </section>
+
+    <section id="privacy" aria-labelledby="privacy-title">
       <div class="head">
-        <h2 id="use-title">The board is a replay. The desk is the tool.</h2>
-        <p>A plain page for the people who would use this every day. It opens on the same patients as the board.</p>
+        <h2 id="privacy-title">The note stays. Only the signal leaves.</h2>
+        <p>Inside each hospital, agents remove who the patient is and read the rest. What goes out is a record with fixed fields, so no words from the note can slip into it.</p>
       </div>
-      <div class="doors">
-        <a class="way" href="/desk/?at=civil"><strong>At a hospital</strong><span>Write a doctor's note, check what the agents read, answer their questions, and see which medicines to stop.</span></a>
-        <a class="way" href="/desk/?at=district"><strong>For the district doctor</strong><span>See which alarms wait, what counted and what was left out, then confirm and write the letter, or turn it down.</span></a>
+      <div class="leaves">
+        <div class="panel"><h3>Kept at Civil Hospital, Neemgarh</h3><p class="note" id="note"></p><p class="soft">The name and the phone number were removed before the note was kept.</p><table id="read"></table></div>
+        <div class="panel signal"><h3>Sent to the district</h3><dl id="signal"></dl>
+          <div class="row"><button type="button" id="tamper" disabled>Change the medicine on the way</button><p id="sealed" role="status">The hospital signs every signal with its own key.</p></div></div>
       </div>
     </section>
 
-    <section class="leaves" id="leaves" aria-labelledby="leaves-title">
+    <section id="trail" aria-labelledby="trail-title">
       <div class="head">
-        <h2 id="leaves-title">The note stays. <span>Only the signal leaves.</span></h2>
-        <p>Inside each hospital, agents cross out who the patient is and read the rest. What goes out is a small form with fixed fields, so no words from the note can slip into it.</p>
+        <h2 id="trail-title">Why a doctor was called</h2>
+        <p>The watcher writes each step into the shared memory. The auditor reads it back from there: what counted, what was left out, and why.</p>
       </div>
-      <div class="passage">
-        <div class="note"><p class="hand" id="sample"></p><p>Stays at Civil Hospital, Neemgarh</p></div>
-        <div class="gate" aria-hidden="true"><i></i></div>
-        <div class="signal" id="signal">
-          <h3>Signal to the district</h3>
-          <dl>
-            <div><dt>Sign</dt><dd>almost no urine</dd></div>
-            <div><dt>Patient</dt><dd>under 5</dd></div>
-            <div><dt>Medicine</dt><dd>Zukovin</dd></div>
-            <div><dt>Batch</dt><dd>ZK207</dd></div>
-            <div><dt>Day</dt><dd>4</dd></div>
-          </dl>
-          <p>Sealed with the hospital's own key. A signal with a wrong seal is ignored.</p>
-        </div>
+      <div class="panel"><p class="none" id="no-steps">No alarm yet. When a doctor is called, every step that led there appears here.</p><ol id="steps"></ol></div>
+    </section>
+
+    <section id="memory" aria-labelledby="memory-title">
+      <div class="head">
+        <h2 id="memory-title">What is shared, and who can open it</h2>
+        <p>Every hospital's notes are a datapack of their own in Meko, the shared memory, and so are the district's signals. Each agent opens only what its job needs. Try a closed one: the server refuses and logs the attempt.</p>
+      </div>
+      <div class="packs" id="packs"></div>
+      <div class="two">
+        <div class="panel"><h3>Five agents and their access</h3><table class="access" id="access"></table><p class="refusal" id="refusal" role="status"></p></div>
+        <div class="panel"><h3>What the calls are for</h3><table class="uses" id="uses"></table></div>
       </div>
     </section>
 
-    <section class="trail" id="trail" aria-labelledby="trail-title">
-      <div class="head">
-        <h2 id="trail-title">Why did it call?</h2>
-        <p>The auditor reads every step back from the shared memory: what counted, what was left out, and why.</p>
-      </div>
-      <ol id="steps"></ol>
+    <section id="evidence" aria-labelledby="evidence-title">
+      <div class="head"><h2 id="evidence-title"></h2><p id="evidence-lead"></p></div>
+      <div class="measured" id="measured"></div>
+      <p class="soft limits">The rates in the simulation are assumptions, and nothing here was tested on real patients. <a href="https://github.com/prayag-1771/second-case#what-the-tests-show">How we measured, and how to repeat it</a></p>
     </section>
-
-    <section class="lockers" aria-labelledby="lockers-title">
-      <div class="head">
-        <h2 id="lockers-title">Five agents, and what each can open</h2>
-        <p>Every hospital's notes are a separate datapack, and so are the district's signals. Pull a closed door to try it.</p>
-        <p id="refusal" class="refusal" role="status"></p>
-      </div>
-      <div class="scroll"><table id="access"></table></div>
-    </section>
-
-    <section class="proof" id="proof" aria-labelledby="proof-title"></section>
   </main>
 
   <footer>
     <p id="setup"></p>
     <p>Every patient, hospital, shop and medicine here is invented. This is not a medical device and must not be used to treat anyone.</p>
-    <p><a href="https://github.com/prayag-1771/second-case">Read the code on GitHub</a></p>
+    <p class="links-out"><a href="/desk/">Open the desk</a> <a href="https://github.com/prayag-1771/second-case">Read the code on GitHub</a></p>
   </footer>
-  <dialog id="case" aria-labelledby="case-title"></dialog>
+  <dialog id="record" aria-labelledby="record-title"></dialog>
 </body>
 </html>

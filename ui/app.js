@@ -1,25 +1,27 @@
-// The board page: plays the replay, and changes the words and the board with it. The tool itself is
-// the desk, in desk/. Both show the same replay.
-import { gsap } from "gsap";
+// The front page: plays 24 days at four hospitals, and shows what the agents and the shared memory
+// do with each note. The tool itself is the desk, in desk/. Both show the same patients.
 import { api, EMPTY, runsOn, wake } from "./api.js";
-import { Board } from "./board.js";
-import { Calendar } from "./calendar.js";
-import { $, el } from "./dom.js";
-import { openBottle } from "./label.js";
-import { AGENTS, closeUp, lockers, proof, sample, trail } from "./papers.js";
+import { AGENTS } from "./agents.js";
+import { trail } from "./compare.js";
+import { $, el, many, product, still } from "./dom.js";
+import { evidence, lead, title } from "./evidence.js";
+import { Log } from "./log.js";
+import { access, packs, uses } from "./memory.js";
+import { example, note, reading, signal } from "./privacy.js";
+import { Timeline } from "./timeline.js";
 
 const DOCTOR = "district";
 const WAITING = "waiting for a doctor";
-const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const settings = new URLSearchParams(location.search);
 const pace = Number(settings.get("pace")) || 1; // 0.2 plays five times faster
 const skipped = new Set(); // questions the visitor chose not to answer
+const refused = new Set(); // closed datapacks the visitor tried to open
 let view = null;
 let viewer = DOCTOR;
 let playing = false;
 let busy = false;
-let calls = 0;
-let bottle = null;
+let rules = null;
+let changed = null; // the server's answer about the signal that was changed on the way
 
 const pause = (ms) => new Promise((done) => setTimeout(done, ms * pace));
 const at = (path) => `${path}?viewer_name=${encodeURIComponent(viewer)}`;
@@ -41,7 +43,9 @@ async function act(work) {
     if (error.gone) {
       await restart();
     }
-    words();
+    if (view) {
+      words();
+    }
     $("subline").textContent = error.message;
   } finally {
     busy = false;
@@ -57,117 +61,129 @@ const next = button("Next patient", () => { stop(); act(admit); });
 const again = button("Start again", () => { stop(); act(restart); }, "plain");
 const confirmIt = button("Confirm and write the letter", () => act(() => decide(true, "")), "main");
 const toDoctor = button("Go to the district doctor", () => act(() => go(DOCTOR)), "main");
-const deskOf = (text, className) => el("a", { className, href: `/desk/?at=${DOCTOR}&alarm=${openAlarm().id}` }, text);
+const deskOf = (text) => el("a", { className: "button", href: `/desk/?at=${DOCTOR}&alarm=${openAlarm().id}` }, text);
 const answer = el("input", { id: "answer", required: true, autocomplete: "off" });
-const ask = el("form", { className: "ask", onsubmit: (e) => { e.preventDefault(); act(reply); } }, el("label", { htmlFor: "answer" }, "The nurse asks for the bottle and reads it out"),
-  answer,
-  el("div", { className: "row" }, el("button", { className: "main" }, "Tell the agents"), button("Go on without it", () => { const { id } = asking(); act(async () => { skipped.add(id); await go(DOCTOR); }).then(start); }, "plain")));
+const ask = el("form", { className: "ask", onsubmit: (e) => { e.preventDefault(); act(reply); } }, el("label", { htmlFor: "answer" }, "What the nurse reads on the bottle"),
+  el("div", { className: "row" }, answer, el("button", { className: "main" }, "Tell the agents"), button("Go on without it", () => { const { id } = asking(); act(async () => { skipped.add(id); await go(DOCTOR); }).then(start); }, "plain")));
 
+/** What this moment of the replay means, in words, and what can be done now. */
 function scene() {
   const alarm = openAlarm();
   const question = asking();
   const name = (id) => view.hospitals[id];
-  const controls = view.nextDay === null ? [button("Play it again", () => act(async () => { await restart(); start(); }), "main")] : [play, next, view.day ? again : null];
+  const controls = view.nextDay === null ? [button("Play it again", () => act(restart).then(start), "main")] : [play, next, view.day ? again : null];
   if (question) {
-    return { state: "ask", title: "Which medicine was it?", text: `“${question.note}”`, hand: true, act: [ask] };
+    return { state: "ask", title: `${name(question.hospital)}: which medicine was it?`, text: `The note has a serious sign but no medicine: “${question.note}”`, act: [ask] };
   }
   if (alarm?.state === WAITING) {
     const n = alarm.cases.length;
-    return { state: "alarm", title: n === 2 ? "This is the second case" : n < 2 ? "One case is enough this time" : `${n} similar cases now`,
-      text: `${n} ${n === 1 ? "patient has" : "patients"}${n === 1 ? "" : ` at ${alarm.hospitals} hospitals have`} ${alarm.sign} after ${alarm.medicine}. A doctor must check.`, act: viewer === DOCTOR ? [confirmIt, deskOf("See the evidence", "link")] : [toDoctor] };
+    return { state: "alarm", title: n === 2 ? "Second similar case. A doctor is called" : n < 2 ? "Known pattern. One case calls a doctor" : `${n} similar cases. A doctor is called`,
+      text: `${many(n, "patient")} at ${many(alarm.hospitals, "hospital")} ${n === 1 ? "has" : "have"} ${alarm.sign} after ${product(alarm)}. A doctor must check.`, act: viewer === DOCTOR ? [confirmIt, deskOf("Examine it at the desk")] : [toDoctor] };
   }
   const missing = unknown();
   if (missing) {
-    return { state: "first", title: "One note names no medicine", text: `The agent at ${name(missing.hospital)} has asked the nurse.`, act: [button(`Go to ${name(missing.hospital)}`, () => act(() => go(missing.hospital)), "main"), next] };
+    return { state: "first", title: "Serious sign, but no medicine in the note", text: `The medicine checker at ${name(missing.hospital)} has asked the nurse.`, act: [button("Go to that hospital", () => act(() => go(missing.hospital)), "main"), next] };
   }
   if (alarm && view.nextDay === null) {
     const most = Math.max(...Object.keys(view.hospitals).map((h) => view.cases.filter((c) => c.hospital === h && alarm.cases.includes(c.id)).length));
-    return { state: "quiet", title: `Together: day\u00a0${alarm.day}. ${view.aloneDay ? `Alone: day\u00a0${view.aloneDay}` : "Alone:\u00a0never"}.`,
-      text: `${alarm.cases.length} patients at ${alarm.hospitals} hospitals. No hospital saw more than ${most}, so none of them could notice by itself.`, act: [...controls, alarm.letter ? deskOf("Read the letter", "link") : null] };
+    return { state: "quiet", title: `Sharing signals: day\u00a0${alarm.day}. Each hospital alone: ${view.aloneDay ? `day\u00a0${view.aloneDay}` : "never"}.`,
+      text: `${many(alarm.cases.length, "patient")} at ${many(alarm.hospitals, "hospital")} took the same medicine. No hospital saw more than ${most} of them.`, act: [...controls, alarm.letter ? deskOf("Read the letter") : null] };
   }
   if (alarm?.state === "confirmed") {
     const last = view.cases.filter((c) => alarm.cases.includes(c.id)).sort((a, b) => a.day - b.day).at(-1);
     return last && last.day > alarm.day
-      ? { state: "quiet", title: "Now one case is enough", text: `The agents learned this pattern on day ${alarm.day}. ${name(last.hospital)}'s patient called a doctor at once.`, act: controls }
-      : { state: "quiet", title: "Confirmed. The letter is ready", text: `Every hospital's agents now know this pattern. The next single case of ${alarm.medicine} will call a doctor.`, act: viewer === DOCTOR ? [play, deskOf("Read the letter", "link")] : controls };
+      ? { state: "quiet", title: "This time one case was enough", text: `The doctor confirmed the pattern on day ${alarm.day}, so the patient at ${name(last.hospital)} was matched at once.`, act: controls }
+      : { state: "quiet", title: "Confirmed by the doctor. The letter is ready", text: "Every hospital's agents now know this pattern. The next single case will call a doctor.", act: viewer === DOCTOR ? [play, deskOf("Read the letter")] : controls };
   }
   if (alarm) {
     return { state: "quiet", title: "Turned down by the doctor", text: `${alarm.why ? `${alarm.why.replace(/[.\s]+$/, "")}. ` : ""}The watcher now waits for a third hospital before it calls again.`, act: controls };
   }
   const serious = view.cases.filter((c) => c.serious);
   if (serious.length > 1) {
-    return { state: "first", title: "Serious, but not the same", text: `Both patients have ${serious.at(-1).sign}, but they took different medicines. The watcher leaves them apart.`, act: controls };
+    return { state: "first", title: "Two serious cases, but not the same", text: `Both patients have ${serious.at(-1).sign}, but they took different medicines. The watcher keeps them apart.`, act: controls };
   }
   if (serious.length) {
-    return { state: "first", title: "One serious case, no match yet", text: `One patient can have many causes. The district remembers only the signal: ${serious[0].sign}, ${serious[0].medicine}.`, act: controls };
+    return { state: "first", title: "First serious case. No alarm yet", text: `One patient can have many causes. The district keeps only the signal: ${serious[0].sign} after ${product(serious[0])}.`, act: controls };
   }
-  return { state: "quiet", title: "The first case is a mystery. The second should be an alarm.", text: "Four hospitals share one memory. Watch their agents catch a bad cough syrup at the second sick child.", act: controls };
+  return { state: "quiet", title: view.day ? "Ordinary visits so far" : "24 days at four hospitals", text: view.day ? "The agents read each note, found nothing serious, and sent nothing out." : "Watch what the agents do with each doctor's note. Every patient, hospital and medicine here is invented.", act: controls };
 }
 
 function words() {
   const now = scene();
-  const wall = $("wall");
-  const rang = now.state === "alarm" && wall.dataset.state !== "alarm";
-  wall.dataset.state = now.state;
+  $("replay").dataset.state = now.state;
   play.textContent = playing ? "Pause" : view.day ? "Play on" : "Play the replay";
+  $("day").replaceChildren(el("span", {}, "Day "), el("b", {}, view.day), el("span", {}, ` of ${view.lastDay}`));
   if ($("headline").textContent !== now.title) {
     $("headline").textContent = now.title;
-    $("headline").classList.toggle("long", now.title.length > 40 || now.state === "ask");
-    if (!still) {
-      gsap.fromTo("#headline, #subline", { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.42, stagger: 0.07, ease: "power2.out" });
-    }
   }
   $("subline").textContent = now.text;
-  $("subline").classList.toggle("hand", Boolean(now.hand));
   const wanted = now.act.filter(Boolean);
   const box = $("act");
   if (wanted.length !== box.children.length || wanted.some((node, i) => box.children[i] !== node && (box.children[i].textContent !== node.textContent || box.children[i].href !== node.href))) {
     box.replaceChildren(...wanted);
   }
-  return rang;
 }
 
-const TOOLS = { memory_add: "remembered in", context_search: "searched", knowledgebase_search: "looked up the guide in", conversation_create: "opened a thread in", conversation_add_message: "wrote its reasons in", conversation_get: "read the trail in", file_upload: "filed the guide in", artifact_put: "filed the letter in", memory_promote: "shared a lesson with", track_token_usage: "counted tokens in" };
+// The sections below ----------------------------------------------------------------------
 
-function log() {
-  const { total, last } = view.calls;
-  const place = (pack) => (pack === "district-signals" ? "the district" : view.hospitals[pack.replace("hospital-", "")]);
-  $("calls-sum").replaceChildren(el("b", {}, total.toLocaleString("en-IN")), ` ${total === 1 ? "call" : "calls"} to ${view.memory}`);
-  const fresh = Math.min(last.length, total < calls ? last.length : total - calls);
-  const lines = last.map((c) => el("li", {}, el("b", {}, AGENTS[c.agent] || c.agent), ` ${TOOLS[c.tool] || "used"} ${place(c.pack)} `, el("code", {}, c.tool), ` ${c.ms} ms`)).reverse();
-  if (total !== calls) {
-    $("calls").replaceChildren(...lines);
-    if (!still && fresh) {
-      gsap.from(lines.slice(0, fresh), { opacity: 0, x: -24, duration: 0.35, stagger: 0.05, ease: "power2.out" });
+function privacy() {
+  const real = Boolean(example(view));
+  if (!real) {
+    changed = null;
+  }
+  $("signal").replaceChildren(...signal(view, changed));
+  $("tamper").disabled = !real;
+  $("tamper").textContent = changed ? "Put the medicine back" : "Change the medicine on the way";
+  $("sealed").textContent = changed ? "The seal no longer fits. The watcher ignores this signal and writes that into the trail." : real ? "The hospital signs every signal with its own key." : "You can try this once the replay reaches day 4.";
+}
+
+function memory() {
+  $("packs").replaceChildren(...packs(view));
+  $("uses").replaceChildren(...uses(view));
+  if (rules) {
+    $("access").replaceChildren(...access(rules, view, refused, (agent, pack) => act(async () => {
+      const { refused: no } = await api("/access/try", { agent, pack });
+      refused.add(agent + pack);
+      $("refusal").textContent = no ? `Refused. The ${AGENTS[agent].toLowerCase()} may not open ${pack}. The attempt stands in the log above.` : "It opened.";
+      await show(await api(at("/state")));
+    })));
+  }
+}
+
+function why() {
+  const alarm = openAlarm();
+  const key = alarm ? `${alarm.id}${alarm.state}${alarm.cases}` : "";
+  $("no-steps").hidden = Boolean(alarm);
+  if ($("steps").dataset.key !== key) {
+    $("steps").dataset.key = key;
+    if (alarm) {
+      api(`/alarms/${alarm.id}/trail`).then((steps) => $("steps").dataset.key === key && $("steps").replaceChildren(...trail(view, steps)), () => { $("steps").dataset.key = ""; });
+    } else {
+      $("steps").replaceChildren();
     }
   }
-  calls = total;
 }
 
-async function render() {
-  const alarm = openAlarm();
-  board.show(view);
-  calendar.show(view.day);
-  const rang = words();
-  bottle?.show(alarm ? { medicine: alarm.medicine, batch: alarm.batch, hold: alarm.state === "confirmed" } : {});
-  if (rang) {
-    bottle?.glow(true);
-  }
-  log();
-  $("trail").hidden = !alarm;
-  const key = alarm ? `${alarm.id}${alarm.state}${alarm.cases}` : "";
-  if (alarm && $("steps").dataset.key !== key) {
-    $("steps").dataset.key = key;
-    api(`/alarms/${alarm.id}/trail`).then((steps) => $("steps").replaceChildren(...trail(view, steps)));
-  }
-  $("setup").replaceChildren(...runsOn(view));
+/** One case, as the district keeps it. */
+function record(c) {
+  const hospital = view.hospitals[c.hospital];
+  const fields = [["Case", el("code", {}, c.id)], ["Day", c.day], ["Hospital", hospital], ["Serious sign", c.sign], ["Patient", c.age], ["Medicine", c.medicine || "Not known yet"], ["Batch", c.batch || "Not known"], ["Version", c.version], ["Seal", el("code", { className: "hash" }, c.seal)]];
+  return [el("form", { method: "dialog" }, el("h2", { id: "record-title" }, "What the district knows about this case"), el("button", {}, "Close")),
+    el("dl", {}, fields.map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v)))),
+    el("p", {}, `The note itself stays at ${hospital}, and no other hospital's agent can open it. `, el("a", { href: `/desk/?at=${c.hospital}` }, "Read it at that hospital's desk"))];
 }
 
 // What can happen -------------------------------------------------------------------------
 
 async function show(data) {
   view = data;
-  await render();
+  timeline.show(view);
+  log.show(view);
+  words();
+  why();
+  privacy();
+  memory();
+  $("setup").replaceChildren(...runsOn(view));
 }
 
 async function go(place) {
@@ -175,14 +191,13 @@ async function go(place) {
   await show(await api(at("/state")));
   const question = asking();
   if (question) {
-    answer.value = "";
-    answer.placeholder = "Name on the bottle, batch number";
+    answer.placeholder = "Name and batch number";
     answer.value = (await api(`/cases/${question.id}/hint`)).text;
   }
 }
 
 const admit = async () => { await show(await api(at("/next"), {})); await visitQuestion(); };
-const decide = async (yes, why) => show(await api(at(`/alarms/${openAlarm().id}/decide`), { yes, why }));
+const decide = async (yes, reason) => show(await api(at(`/alarms/${openAlarm().id}/decide`), { yes, why: reason }));
 
 /** When an agent asks for a missing medicine, go to that hospital, so the visitor sees the question. */
 async function visitQuestion() {
@@ -190,7 +205,7 @@ async function visitQuestion() {
   if (missing && viewer !== missing.hospital && openAlarm()?.state !== WAITING) {
     playing = false;
     words();
-    await pause(still ? 0 : 1500);
+    await pause(still ? 0 : 1600);
     await go(missing.hospital);
   }
 }
@@ -201,7 +216,6 @@ async function reply() {
   if (asking()?.id === id) {
     $("subline").textContent = "The agents do not know that medicine. Try the name on the bottle.";
   } else if (openAlarm()?.state === WAITING) {
-    await pause(still ? 0 : 1900);
     await go(DOCTOR);
   }
 }
@@ -209,7 +223,9 @@ async function reply() {
 async function restart() {
   viewer = DOCTOR;
   skipped.clear();
-  $("steps").dataset.key = "";
+  refused.clear();
+  changed = null;
+  $("refusal").textContent = "";
   await show(await api(at("/restart"), {}));
 }
 
@@ -230,7 +246,7 @@ async function start() {
     const before = view.cases.filter((c) => c.serious).length;
     await act(admit);
     if (playing) {
-      await pause(view.cases.filter((c) => c.serious).length > before ? 3000 : 800);
+      await pause(view.cases.filter((c) => c.serious).length > before ? 3200 : 900);
     }
   }
   playing = false;
@@ -239,39 +255,34 @@ async function start() {
 
 // Start -----------------------------------------------------------------------------------
 
-const board = new Board({ board: $("board"), felt: $("felt"), tracks: $("tracks") }, { still, onOpen: (id) => {
+const timeline = new Timeline($("timeline"), { open: (id) => {
   stop();
-  const dialog = $("case");
-  dialog.replaceChildren(closeUp(view, view.cases.find((c) => c.id === id)));
-  dialog.showModal();
+  $("record").replaceChildren(...record(view.cases.find((c) => c.id === id)));
+  $("record").showModal();
 } });
-const calendar = new Calendar($("calendar"), { still });
-$("case").addEventListener("click", (event) => event.target === $("case") && $("case").close());
-$("proof").replaceChildren(...proof());
-$("sample").replaceChildren(...sample());
-if (!still) {
-  // The signal is posted through the slot when the visitor gets there.
-  new IntersectionObserver((changes, watcher) => {
-    if (changes.some((c) => c.isIntersecting)) {
-      watcher.disconnect();
-      const down = innerWidth <= 760;
-      gsap.from("#signal", { [down ? "y" : "x"]: down ? -230 : -420, duration: 1.5, ease: "power3.out" });
-    }
-  }, { threshold: 0.45 }).observe($("signal"));
-}
-openBottle($("bottle"), { still }).then((made) => { bottle = made; if (view) { render(); } });
+const log = new Log($("log"), $("log-sum"));
+$("record").addEventListener("click", (event) => event.target === $("record") && $("record").close());
+$("note").replaceChildren(...note());
+$("read").replaceChildren(...reading());
+$("evidence-title").textContent = title;
+$("evidence-lead").textContent = lead;
+$("measured").replaceChildren(...evidence());
+$("tamper").addEventListener("click", () => act(async () => {
+  changed = changed ? null : await api(`/cases/${example(view).id}/seal`);
+  privacy();
+}));
 
 await act(async () => {
   const first = await wake(at("/state"), (text) => {
-    board.show(EMPTY);
-    calendar.show(EMPTY.day);
+    timeline.show(EMPTY);
     $("subline").textContent = text;
   });
   await document.fonts.ready;
   await show(first);
 });
 if (view) {
-  $("access").replaceChildren(...lockers(await api("/access"), (agent, pack) => api("/access/try", { agent, pack }), (text) => { $("refusal").textContent = text; }));
+  rules = await api("/access");
+  memory();
   // The replay starts by itself once, unless the visitor is already doing something.
   const touched = new Promise((done) => ["pointerdown", "keydown"].forEach((kind) => addEventListener(kind, () => done(true), { once: true })));
   if (!still && !view.day && settings.get("play") !== "off" && !(await Promise.race([touched, pause(3200)]))) {

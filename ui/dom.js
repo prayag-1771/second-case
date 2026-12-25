@@ -1,5 +1,9 @@
-// Small helpers for building the page. Text is always set as text, never as HTML.
+// Small helpers for building the pages. Text is always set as text, never as HTML.
 export const $ = (id) => document.getElementById(id);
+export const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const SVG = "http://www.w3.org/2000/svg";
+const wanted = (child) => child !== null && child !== undefined && child !== false && child !== "";
 
 export function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -17,17 +21,40 @@ export function el(tag, props = {}, ...children) {
       node.setAttribute(key, value === true ? "" : value);
     }
   }
-  node.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== false && child !== ""));
+  node.append(...children.flat(3).filter(wanted));
   return node;
 }
 
-const PAPERS = ["var(--pink)", "var(--blue)", "var(--yellow)", "var(--white)"];
-
-/** Each hospital writes on paper of its own colour, on both pages. */
-export const paperOf = (view, hospital) => PAPERS[Object.keys(view.hospitals).indexOf(hospital) % 4];
-
-/** A number between 0 and 1 that is always the same for the same words. */
-export function steady(words) {
-  const mixed = [...String(words)].reduce((h, c) => Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0, 2166136261);
-  return (mixed % 1000) / 1000;
+export function svg(tag, attributes = {}, ...children) {
+  const node = document.createElementNS(SVG, tag);
+  for (const [key, value] of Object.entries(attributes)) {
+    node.setAttribute(key, value);
+  }
+  node.append(...children.flat(3).filter(wanted));
+  return node;
 }
+
+/** Let something new come in quietly. */
+export function appear(nodes, from = "translateY(-5px)") {
+  if (!still) {
+    [nodes].flat().forEach((node, i) => node.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: "none" }], { duration: 260, delay: i * 30, easing: "ease-out", fill: "backwards" }));
+  }
+}
+
+// Words and tables that both pages use --------------------------------------------------------
+
+export const upper = (text) => text.replace(/^./, (c) => c.toUpperCase());
+export const many = (n, one) => `${n.toLocaleString("en-IN")} ${one}${n === 1 ? "" : "s"}`;
+export const product = ({ medicine, batch }) => `${medicine}${batch ? ` batch ${batch}` : ""}`;
+export const status = (kind, text) => el("span", { className: `status ${kind}` }, text);
+
+/** One row of a table. On a phone each cell shows the name of its column, so the row is a list. */
+export const row = (heads, values, className) => el("tr", { className }, values.map((value, i) => {
+  const cell = value instanceof HTMLTableCellElement ? value : el("td", {}, value);
+  cell.dataset.th = heads[i];
+  return cell;
+}));
+export const table = (heads, rows, none = "") => [
+  el("thead", {}, el("tr", {}, heads.map((h) => el("th", { scope: "col" }, h)))),
+  el("tbody", {}, rows.length ? rows : el("tr", {}, el("td", { className: "none", colSpan: heads.length }, none))),
+];
