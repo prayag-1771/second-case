@@ -13,7 +13,7 @@ const DARK = 0x1c2a28;
 const STEEL = 0x8b9c98;
 const LAMP = 0xffd8a0;
 /** Each building's own colour, for its base, its canopy and its board. */
-const COATS = { civil: 0x2f6f62, devli: 0x7d5a38, asha: 0x3c668a, sanj: 0x6a5380, district: 0x24463b };
+const COATS = { civil: 0x2f6f62, devli: 0x7d5a38, asha: 0x3c668a, sanj: 0x6a5380, district: 0x4a695e };
 
 /** Collects painted shapes and joins them into one mesh, so a building is one draw. */
 class Parts {
@@ -47,7 +47,7 @@ const glowing = () => new THREE.MeshBasicMaterial({ vertexColors: true });
 
 // ---- the land -------------------------------------------------------------------------------
 
-const CROPS = ["#5b7250", "#6b7f54", "#80845a", "#8b805c", "#4f6b53", "#75694e"];
+const CROPS = ["#829878", "#93a67e", "#a7ab84", "#8b805c", "#76917a", "#75694e"];
 
 /** Fields, roads and yards, painted from above. */
 function paint() {
@@ -58,12 +58,12 @@ function paint() {
   const random = seeded(4);
   c.scale(SCALE, SCALE);
   c.translate(EDGE.x, EDGE.z);
-  c.fillStyle = "#53654a";
+  c.fillStyle = "#798a71";
   c.fillRect(-EDGE.x, -EDGE.z, EDGE.x * 2, EDGE.z * 2);
   const blot = (x, z, r, style) => { c.fillStyle = style; c.beginPath(); c.ellipse(x, z, r * 1.4, r, random() * 3, 0, 7); c.fill(); };
   for (let i = 0; i < 1500; i += 1) {
     const [x, z] = [(random() * 2 - 1) * EDGE.x, (random() * 2 - 1) * EDGE.z];
-    blot(x, z, 0.3 + random() * 0.9, hilly(x, z) > 0.3 ? ["#3d5441", "#455b43", "#4e604a"][i % 3] : ["#576a49", "#4c6049", "#5f6c4e"][i % 3]);
+    blot(x, z, 0.3 + random() * 0.9, hilly(x, z) > 0.3 ? ["#637866", "#6b8069", "#748570"][i % 3] : ["#7e9071", "#72856f", "#859276"][i % 3]);
   }
   for (const f of fields) {
     c.save();
@@ -147,7 +147,7 @@ export function land() {
   ground.receiveShadow = true;
   // The cut sides: a line of grass, brown soil, then rock.
   const [position, normal, colour] = [[], [], []];
-  const layers = [[0, "#5d6f49", "#59683f"], [0.14, "#82694a", "#66503a"], [0.75, "#4d463a", "#2c2f2a"]].map(([d, a, b]) => [d, new THREE.Color(a), new THREE.Color(b)]);
+  const layers = [[0, "#849571", "#7f8e68"], [0.14, "#82694a", "#66503a"], [0.75, "#4d463a", "#2c2f2a"]].map(([d, a, b]) => [d, new THREE.Color(a), new THREE.Color(b)]);
   const side = (n, at) => {
     for (let i = 0; i < 200; i += 1) {
       const [a, b] = [at(i / 200), at((i + 1) / 200)].map(([x, z]) => ({ x, z, y: height(x, z) }));
@@ -210,6 +210,66 @@ export function shade() {
   mesh.position.y = -DEEP - 0.02;
   mesh.renderOrder = -1;
   return mesh;
+}
+
+/** Clouds of a fair morning: how far along, how high, how far away, and how big. They drift by behind
+    the hills, so none covers a hospital or a road. */
+const CLOUDS = [[0.03, 1.6, 5, 1.05], [0.22, 2.6, 9, 0.8], [0.43, 2, 7, 1.2], [0.63, 2.8, 9, 0.85], [0.85, 1.4, 5, 1.15]];
+const BEYOND = 14;
+const WIND = 0.28;
+
+/** The clouds, and `drift(time)` to move them. Each is a heap of round puffs with a flat bottom,
+    painted a little blue because the low sun is so warm. */
+export function clouds() {
+  const random = seeded(12);
+  const puffs = (size) => Array.from({ length: 9 }, (_, i) => {
+    const out = (i - 4) / 4;
+    return { x: (out * 2.5 + (random() - 0.5) * 0.4) * size, z: (random() - 0.5) * 1.5 * size, r: (1.25 - 0.72 * out * out + (random() - 0.5) * 0.4) * size };
+  });
+  const all = CLOUDS.map(([along, y, away, size]) => ({ along, y, z: -EDGE.z - away, size, puffs: puffs(size) }));
+  const puff = new THREE.IcosahedronGeometry(1, 4);
+  const points = puff.attributes.position;
+  for (let i = 0; i < points.count; i += 1) {
+    const [x, y, z] = [points.getX(i), points.getY(i), points.getZ(i)];
+    const k = 1 + 0.05 * Math.sin(x * 4.3 + 1) * Math.sin(z * 4.9) + 0.04 * Math.sin(y * 5.7 + x * 2);
+    points.setXYZ(i, x * k, (y < 0 ? y * 0.3 : y) * k, z * k);
+  }
+  puff.computeVertexNormals();
+  const mesh = new THREE.InstancedMesh(puff, new THREE.MeshStandardMaterial({ color: 0xe3ebff, roughness: 1, emissive: 0xf2f6ff, emissiveIntensity: 0.3 }), all.reduce((sum, c) => sum + c.puffs.length, 0));
+  // Under each one, a soft shadow on the table.
+  const under = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: "varying vec2 vAt; void main() { vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }",
+    fragmentShader: "varying vec2 vAt; void main() { gl_FragColor = vec4(0.05, 0.12, 0.08, 0.2 * smoothstep(1.0, 0.1, length(vAt))); }",
+  }), all.length);
+  mesh.frustumCulled = under.frustumCulled = false;
+  const group = new THREE.Group();
+  group.add(under, mesh);
+  const place = new THREE.Object3D();
+  const way = 2 * (EDGE.x + BEYOND);
+  const drift = (time) => {
+    let i = 0;
+    for (const [n, cloud] of all.entries()) {
+      const gone = (cloud.along * way + time * WIND) % way;
+      const x = gone - way / 2;
+      // One that leaves at one end shrinks away and comes up at the other.
+      const grown = Math.max(0.001, Math.min(1, gone / 5, (way - gone) / 5));
+      place.position.set(x + 0.8, -DEEP, cloud.z - 0.6);
+      place.scale.set(cloud.size * 4.6 * grown, 1, cloud.size * 2.5 * grown);
+      place.updateMatrix();
+      under.setMatrixAt(n, place.matrix);
+      for (const p of cloud.puffs) {
+        place.position.set(x + p.x * grown, cloud.y, cloud.z + p.z * grown);
+        place.scale.setScalar(p.r * grown);
+        place.updateMatrix();
+        mesh.setMatrixAt(i, place.matrix);
+        i += 1;
+      }
+    }
+    mesh.instanceMatrix.needsUpdate = under.instanceMatrix.needsUpdate = true;
+  };
+  drift(0);
+  return { group, drift };
 }
 
 // ---- buildings --------------------------------------------------------------------------------
@@ -431,7 +491,7 @@ export function woods() {
   const leaves = new THREE.InstancedMesh(crown, new THREE.MeshStandardMaterial({ roughness: 0.95 }), trees.length);
   const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.08, 1, 6).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: 0x5a452f, roughness: 1 }), trees.length);
   const place = new THREE.Object3D();
-  const tones = [0x45674a, 0x527551, 0x365841, 0x60794e].map((c) => new THREE.Color(c));
+  const tones = [0x6d8c71, 0x7a9b79, 0x5d7c66, 0x889f77].map((c) => new THREE.Color(c));
   trees.forEach((t, i) => {
     const y = height(t.x, t.z);
     place.rotation.set(0, t.turn, 0);
@@ -458,7 +518,7 @@ export function woods() {
 export function traffic() {
   const shape = new Parts().box(0.62, 0.22, 0.32, 0xffffff, 0, 0.18, 0).box(0.34, 0.16, 0.29, 0x2c3a38, -0.02, 0.36, 0);
   const mesh = new THREE.InstancedMesh(mergeGeometries(shape.list), painted(), 7);
-  [0xd6d2c4, 0x7d3f35, 0x46667a, 0xb99a58, 0xd6d2c4, 0x56705c, 0x8d8a80].forEach((c, i) => mesh.setColorAt(i, new THREE.Color(c)));
+  [0xd6d2c4, 0x7d3f35, 0x46667a, 0xb99a58, 0xd6d2c4, 0x7e9683, 0x8d8a80].forEach((c, i) => mesh.setColorAt(i, new THREE.Color(c)));
   mesh.frustumCulled = false;
   const long = roads.map((line) => line.reduce((sum, p, i) => sum + (i ? Math.hypot(p.x - line[i - 1].x, p.z - line[i - 1].z) : 0), 0));
   const car = new THREE.Object3D();

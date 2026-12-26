@@ -14,7 +14,7 @@ select { padding-left: 9px; } textarea { display: block; resize: vertical; line-
 .bar { padding-inline: var(--gutter); }
 .seat { display: flex; align-items: center; gap: 11px; } .seat span { white-space: nowrap; color: var(--soft); font-weight: 400; } .seat select { width: auto; font-weight: 650; }
 .back { margin-left: auto; padding: 11px 0; color: var(--soft); white-space: nowrap; }
-.practice { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px 20px; min-height: 60px; padding: 7px var(--gutter); background: #182a23; border-bottom: 1px solid var(--line); }
+.practice { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px 20px; min-height: 60px; padding: 7px var(--gutter); background: #cfddd3; border-bottom: 1px solid var(--line); }
 .day { padding-right: 20px; border-right: 1px solid var(--edge); font-variant-numeric: tabular-nums; } .day b { font-size: 21px; font-weight: 650; }
 .about { color: var(--soft); } .news { font-weight: 600; line-height: 1.4; } .news:empty, .practice:has(.news:not(:empty)) .about { display: none; }
 .practice .row { flex-wrap: nowrap; }
@@ -22,7 +22,7 @@ select { padding-left: 9px; } textarea { display: block; resize: vertical; line-
 /* ---- the page ---- */
 main { padding: 22px var(--gutter) 56px; }
 .title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin-bottom: 16px; } .title p { color: var(--soft); }
-.card { padding: 18px 22px 22px; border: 1px solid var(--line); border-radius: var(--round); background: linear-gradient(180deg, #21392f, var(--panel) 140px); box-shadow: var(--lift); }
+.card { padding: 18px 22px 22px; border: 1px solid var(--line); border-radius: var(--round); background: linear-gradient(180deg, #ffffff, var(--panel) 140px); box-shadow: var(--lift); }
 .empty { display: grid; gap: 8px; justify-items: start; margin-bottom: 16px; border-color: var(--edge); } .empty p { max-width: 74ch; } .empty button { margin-top: 5px; }
 .hospital { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 16px; align-items: start; } .doctor { display: grid; grid-template-columns: minmax(230px, 280px) minmax(0, 1fr); gap: 16px; align-items: start; }
 .stack { display: grid; gap: 16px; } .wide { grid-column: 1 / -1; }
@@ -33,17 +33,17 @@ main { padding: 22px var(--gutter) 56px; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px 16px; } .fields :is(input, select) { margin-top: 5px; font-weight: 500; }
 .goes { border: 1px solid var(--line); border-radius: 7px; background: var(--night); overflow: clip; } .goes .sheet { border-radius: 0; box-shadow: none; } .goes div { display: grid; grid-template-columns: 152px minmax(0, 1fr); gap: 4px 16px; padding: 11px 15px; } .goes div + div { border-top: 1px solid var(--line); } dt { font-weight: 600; } dd { overflow-wrap: anywhere; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; } .chips li { padding: 1px 9px 2px; border: 1px solid var(--mint); border-radius: 5px; background: var(--raised); font-weight: 600; line-height: 1.45; }
-.saved { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-top: 17px; padding: 12px 15px; border: 1px solid var(--ok); border-radius: 7px; background: #1f3b30; font-weight: 600; } .saved:empty { display: none; }
+.saved { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-top: 17px; padding: 12px 15px; border: 1px solid var(--ok); border-radius: 7px; background: #dcf0e4; font-weight: 600; } .saved:empty { display: none; }
 
 /* questions, and medicines to stop */
 .card.ask { background: var(--ask-wash); border-color: #a5813d; } #asked { display: grid; gap: 18px; } .card.ask form { display: grid; gap: 9px; margin-top: 9px; } .about-case { line-height: 1.45; } .card.ask .row { margin-top: 2px; } .told { font-weight: 600; } .told:empty { display: none; }
 #held { display: grid; gap: 12px; margin-top: 10px; } .hold { padding: 13px 16px 15px; border: 1px solid var(--line); border-radius: 7px; background: var(--raised); } .hold h3 { font-size: 18px; line-height: 1.3; margin-bottom: 3px; } .hold.sure { border: 1px solid #d5563f; background: var(--alarm-wash); } .hold.sure h3 { color: var(--alarm-ink); font-size: 21px; } .hold .helps { margin-top: 10px; } .hold h4 { margin-bottom: 1px; }
 
 /* families to call */
-#families { display: grid; gap: 14px; margin-top: 6px; } .call { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); } .card.ask .call { border-color: #6b5a30; } .call summary { padding: 4px 0; } .call details p { line-height: 1.45; } .call details p + p { margin-top: 7px; } .called { display: grid; gap: 7px; } .called .status { margin-left: 6px; }
+#families { display: grid; gap: 14px; margin-top: 6px; } .call { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); } .card.ask .call { border-color: #d9bf83; } .call summary { padding: 4px 0; } .call details p { line-height: 1.45; } .call details p + p { margin-top: 7px; } .called { display: grid; gap: 7px; } .called .status { margin-left: 6px; }
 
 /* a shop */
-.stop { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; } .stop + .stop { margin-top: 16px; } .stop > :first-child { border-color: #d5563f; background: var(--alarm-wash); } .stop > :first-child h2 { color: var(--alarm-ink); margin-bottom: 4px; } .stop form { display: grid; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid #6d3a32; }
+.stop { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; } .stop + .stop { margin-top: 16px; } .stop > :first-child { border-color: #d5563f; background: var(--alarm-wash); } .stop > :first-child h2 { color: var(--alarm-ink); margin-bottom: 4px; } .stop form { display: grid; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid #e6b9b1; }
 
 /* tables */
 .card table { margin-top: 8px; } .more td { padding-top: 0; color: var(--soft); font-size: 15px; }
@@ -57,7 +57,7 @@ main { padding: 22px var(--gutter) 56px; }
 .file > div > * + h3, .file > div > * + section { margin-top: 22px; } .file h3 + p { margin-top: 4px; } .why { margin-top: 3px; } .file .why > p { max-width: 96ch; } .evidence { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 summary { cursor: pointer; font-weight: 600; padding: 9px 0; } details ol { list-style: decimal; padding-left: 24px; display: grid; gap: 3px; } .earlier { display: grid; gap: 5px; margin: 12px 0 8px; }
 .follow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 32px; padding: 15px 18px 18px; border: 1px solid var(--edge); border-radius: 7px; background: var(--raised); } .follow > :is(h3, .figures) { grid-column: 1 / -1; } .figures { display: flex; flex-wrap: wrap; gap: 6px 44px; } .figures b { display: block; font-size: 27px; line-height: 1.2; font-weight: 650; font-variant-numeric: tabular-nums; } .numbers :is(th, td):not(:first-child) { text-align: right; } .numbers td:has(button) { padding-block: 7px 4px; } .numbers button { text-align: left; }
-.decide { display: grid; gap: 10px; justify-items: start; padding: 15px 18px 18px; border: 1px solid var(--edge); border-radius: 7px; background: var(--raised); } .decide p { margin-top: -7px; } .decide form { display: grid; gap: 7px; width: 100%; padding-top: 13px; border-top: 1px solid var(--line); } .decide.done { border-color: var(--ok); background: #1f3b30; }
+.decide { display: grid; gap: 10px; justify-items: start; padding: 15px 18px 18px; border: 1px solid var(--edge); border-radius: 7px; background: var(--raised); } .decide p { margin-top: -7px; } .decide form { display: grid; gap: 7px; width: 100%; padding-top: 13px; border-top: 1px solid var(--line); } .decide.done { border-color: var(--ok); background: #dcf0e4; }
 .shops :is(th, td):last-child { text-align: right; } .helps a { font-weight: 600; }
 .paper { display: grid; gap: .85em; margin: 11px 0 15px; padding: 24px 26px 26px; line-height: 1.45; } .paper .subject { font-weight: 650; } .paper li { padding-left: 1.1em; text-indent: -1.1em; } .paper li::before { content: "– "; }
 

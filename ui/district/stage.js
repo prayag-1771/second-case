@@ -3,10 +3,10 @@
 import * as THREE from "three";
 import { el } from "../dom.js";
 import { EDGE, PLACES } from "./land.js";
-import { buildings, land, shade, sky, traffic, villages, woods } from "./model.js";
+import { buildings, clouds, land, shade, sky, traffic, villages, woods } from "./model.js";
 
 const FOV = 23;
-const COLOURS = { sent: 0xa9e4cb, unknown: 0xf0bd5e, matched: 0xff5440, letter: 0xffe2ae };
+const COLOURS = { sent: 0x1c7a59, unknown: 0xd18b12, matched: 0xd8331f, letter: 0xffe2ae };
 const GONE = "turned down";
 const STEP = 0.62; // between two plates of the shared memory
 const radians = THREE.MathUtils.degToRad;
@@ -63,6 +63,8 @@ export class District {
     this.spots = spots;
     this.cars = traffic();
     scene.add(this.land.group, group, villages(), woods(), this.cars.mesh, shade());
+    this.clouds = clouds();
+    scene.add(this.clouds.group);
     this.cars.drive(0);
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
@@ -379,6 +381,7 @@ export class District {
     camera.updateMatrixWorld();
     if (!this.still) {
       this.cars.drive(this.time);
+      this.clouds.drift(this.time);
       this.land.river.material.uniforms.uTime.value = this.time;
     }
     for (const ring of Object.values(this.rings)) {
