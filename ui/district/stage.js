@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { el } from "../dom.js";
 import { EDGE, PLACES } from "./land.js";
-import { buildings, land, shade, sky, traffic, villages, woods } from "./model.js";
+import { DEEP, buildings, land, shade, studio, traffic, villages, woods } from "./model.js";
 
 const FOV = 23;
 const COLOURS = { sent: 0xa9e4cb, unknown: 0xf0bd5e, matched: 0xff5440, letter: 0xffe2ae };
@@ -46,10 +46,10 @@ export class District {
 
   build(names) {
     const { scene } = this;
-    scene.environment = sky(this.renderer);
+    scene.environment = studio(this.renderer);
     scene.environmentIntensity = 0.8;
-    scene.add(new THREE.HemisphereLight(0xbcd8cd, 0x26332a, 1.05));
-    const sun = new THREE.DirectionalLight(0xffdcae, 2.7);
+    scene.add(new THREE.HemisphereLight(0xf2efe6, 0x16150f, 0.6));
+    const sun = new THREE.DirectionalLight(0xfff1dc, 2.7);
     sun.position.set(-26, 32, 24);
     sun.castShadow = true;
     sun.shadow.mapSize.set(3072, 2048);
@@ -301,20 +301,23 @@ export class District {
 
   /** Stand where the whole block fits, with room for the labels above it. */
   fit() {
-    const { width, height } = this.box.getBoundingClientRect();
-    if (!width || !height) {
+    const all = this.box.getBoundingClientRect();
+    if (!all.width || !all.height) {
       return;
     }
+    // The part of the picture the model may use, from the page's own layout.
+    const room = this.box.querySelector(".map-room")?.getBoundingClientRect() ?? all;
+    const { width, height } = room;
     const narrow = width < 620;
-    this.angle = narrow ? { yaw: 42, pitch: 50 } : { yaw: -6, pitch: 38 };
+    this.angle = narrow ? { yaw: 42, pitch: 50 } : { yaw: -31, pitch: 38 };
     const [a, b] = [radians(this.angle.yaw), radians(this.angle.pitch)];
     const back = new THREE.Vector3(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b));
     const side = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a));
     const up = new THREE.Vector3().crossVectors(back, side);
     const { x: X, z: Z } = EDGE;
-    const points = [[-X, 0, -Z], [X, 0, -Z], [-X, -2.6, Z], [X, -2.6, Z], [-X, 0, Z], [X, 0, Z], [this.stack.x, this.stack.y + 2.2, this.stack.z]].map((p) => new THREE.Vector3(...p));
-    const focal = height / 2 / Math.tan(radians(FOV) / 2);
-    const [w, h] = [width - (narrow ? 8 : 30), height - (narrow ? 76 : 88)];
+    const points = [[-X, 0, -Z], [X, 0, -Z], [-X, -DEEP, Z], [X, -DEEP, Z], [-X, 0, Z], [X, 0, Z], [this.stack.x, this.stack.y + 2.2, this.stack.z]].map((p) => new THREE.Vector3(...p));
+    const focal = all.height / 2 / Math.tan(radians(FOV) / 2);
+    const [w, h] = [width - (narrow ? 8 : 16), height - (narrow ? 40 : 30)];
     const middle = new THREE.Vector3();
     let far = 90;
     for (let i = 0; i < 6; i += 1) {
@@ -323,7 +326,7 @@ export class District {
       const shift = (axis) => { const span = seen.map((p) => p[axis] / (far - p.z)); return ((Math.max(...span) + Math.min(...span)) / 2) * far; };
       middle.addScaledVector(side, shift("x")).addScaledVector(up, shift("y"));
     }
-    this.stand = { middle, far, down: narrow ? 8 : 6 };
+    this.stand = { middle, far, right: room.left + width / 2 - all.left - all.width / 2, down: room.top + height / 2 - all.top - all.height / 2 + 6 };
     this.stir();
   }
 
@@ -375,7 +378,7 @@ export class District {
     const [yaw, pitch] = [radians(this.angle.yaw + this.turn + (this.still ? 0 : Math.sin(this.time * 0.13) * 2.4)), radians(this.angle.pitch)];
     camera.position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(stand.far).add(stand.middle);
     camera.lookAt(stand.middle);
-    camera.setViewOffset(width, height, 0, -stand.down, width, height);
+    camera.setViewOffset(width, height, -stand.right, -stand.down, width, height);
     camera.updateMatrixWorld();
     if (!this.still) {
       this.cars.drive(this.time);

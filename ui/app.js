@@ -21,6 +21,7 @@ let viewer = DOCTOR;
 let playing = false;
 let busy = false;
 let rules = null;
+let told = false; // the visitor follows the replay, so its words take the headline's place
 let map = null; // the live model of the district, once it has loaded
 let changed = null; // the server's answer about the signal that was changed on the way
 
@@ -57,7 +58,6 @@ async function act(work) {
 // The words and the buttons ---------------------------------------------------------------
 
 const button = (text, work, className = "") => el("button", { type: "button", className, onclick: work }, text);
-const play = button("Play the replay", () => (playing ? stop() : start()), "main");
 const next = button("Next patient", () => { stop(); act(admit); });
 const again = button("Start again", () => { stop(); act(restart); }, "plain");
 const confirmIt = button("Confirm and write the letter", () => act(() => decide(true, "")), "main");
@@ -72,7 +72,7 @@ function scene() {
   const alarm = openAlarm();
   const question = asking();
   const name = (id) => view.hospitals[id];
-  const controls = view.nextDay === null ? [button("Play it again", () => act(restart).then(start), "main")] : [play, next, view.day ? again : null];
+  const controls = view.nextDay === null ? [button("Play it again", () => act(restart).then(start), "main")] : [next, view.day ? again : null];
   if (question) {
     return { state: "ask", title: `${name(question.hospital)}: which medicine was it?`, text: `The note has a serious sign but no medicine: “${question.note}”`, act: [ask] };
   }
@@ -94,7 +94,7 @@ function scene() {
     const last = view.cases.filter((c) => alarm.cases.includes(c.id)).sort((a, b) => a.day - b.day).at(-1);
     return last && last.day > alarm.day
       ? { state: "quiet", title: "This time one case was enough", text: `The doctor confirmed the pattern on day ${alarm.day}, so the patient at ${name(last.hospital)} was matched at once.`, act: controls }
-      : { state: "quiet", title: "Confirmed by the doctor. The letter is ready", text: "Every hospital's agents now know this pattern. The next single case will call a doctor.", act: viewer === DOCTOR ? [play, deskOf("Read the letter")] : controls };
+      : { state: "quiet", title: "Confirmed by the doctor. The letter is ready", text: "Every hospital's agents now know this pattern. The next single case will call a doctor.", act: viewer === DOCTOR ? [button("Play on", () => start(), "main"), deskOf("Read the letter")] : controls };
   }
   if (alarm) {
     return { state: "quiet", title: "Turned down by the doctor", text: `${alarm.why ? `${alarm.why.replace(/[.\s]+$/, "")}. ` : ""}The watcher now waits for a third hospital before it calls again.`, act: controls };
@@ -109,11 +109,27 @@ function scene() {
   return { state: "quiet", title: view.day ? "Ordinary visits so far" : "24 days at four hospitals", text: view.day ? "The agents read each note, found nothing serious, and sent nothing out." : "Watch what the agents do with each doctor's note. Every patient, hospital and medicine here is invented.", act: controls };
 }
 
+/** The numbers under the model, and a mark on the line for each day something serious was seen. */
+function readings() {
+  const serious = view.cases.filter((c) => c.serious);
+  const alike = new Set(view.alarms.filter((a) => a.state !== "turned down").flatMap((a) => a.cases));
+  $("day").textContent = view.day;
+  $("kept").textContent = view.visits.length + serious.length;
+  $("sent").textContent = serious.length;
+  $("alike").textContent = alike.size;
+  $("days").replaceChildren(...Array.from({ length: view.lastDay }, (_, i) => {
+    const cases = serious.filter((c) => c.day === i + 1);
+    return el("li", { className: [i < view.day ? "gone" : "", cases.length ? "sign" : "", cases.some((c) => alike.has(c.id)) ? "same" : ""].join(" ") });
+  }));
+}
+
 function words() {
   const now = scene();
   $("replay").dataset.state = now.state;
-  play.textContent = playing ? "Pause" : view.day ? "Play on" : "Play the replay";
-  $("day").replaceChildren(el("span", {}, "Day "), el("b", {}, view.day), el("span", {}, ` of ${view.lastDay}`));
+  $("replay").classList.toggle("telling", Boolean(view.day) && (told || ["alarm", "ask"].includes(now.state)));
+  $("play").setAttribute("aria-pressed", playing);
+  $("play-words").textContent = playing ? "Pause" : view.day ? "Play on" : "Play the 24 days";
+  readings();
   if ($("headline").textContent !== now.title) {
     $("headline").textContent = now.title;
   }
@@ -263,6 +279,17 @@ const timeline = new Timeline($("timeline"), { open: (id) => {
   $("record").showModal();
 } });
 const log = new Log($("log"), $("log-sum"));
+$("play").addEventListener("click", () => {
+  told = true;
+  if (playing) {
+    stop();
+  } else if (view?.nextDay === null) {
+    act(restart).then(start);
+  } else {
+    start();
+  }
+});
+$("begin").addEventListener("click", () => { told = true; words(); start(); });
 $("record").addEventListener("click", (event) => event.target === $("record") && $("record").close());
 $("note").replaceChildren(...note());
 $("read").replaceChildren(...reading());
@@ -290,8 +317,9 @@ const opened = openMap();
 await act(async () => {
   const first = await wake(at("/state"), (text) => {
     timeline.show(EMPTY);
-    $("subline").textContent = text;
+    $("waking").textContent = text;
   });
+  $("waking").textContent = "";
   await document.fonts.ready;
   await show(first);
 });

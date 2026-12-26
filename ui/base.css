@@ -1,6 +1,7 @@
 /* Shared by the replay and the desk: letters, colours, buttons, fields and tables. The pages are a
-   deep hospital green. Colour has one job each: red is an alarm, amber is a question to a person, and
-   pale mint is something you can press. What a person wrote or will sign lies on light paper. */
+   neutral, warm dark, so that colour can mean something: red is an alarm, amber is a question to a
+   person, and mint is a signal or something you can press. What a person wrote or will sign lies on
+   light paper. */
 @font-face { font-family: "Public Sans"; src: url("/fonts/public-sans.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: "Source Code Pro"; src: url("/fonts/source-code-pro.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
 @font-face { font-family: "Hindi"; src: url("/fonts/noto-sans-devanagari.woff2") format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0900-097F, U+200C-200D, U+25CC; }
@@ -8,9 +9,9 @@
 
 :root {
   color-scheme: dark;
-  --night: #0f1b17; --page: #13221d; --panel: #1c3129; --raised: #243e34; --wash: #28443a; --line: #2f4b40; --edge: #638677; --ink: #ebf3ef; --soft: #adc4ba;
-  --key: #c4e6d5; --key-over: #e1f4ea; --key-ink: #0f231b; --mint: #86d3ae; --ok: #7fcda5; --alarm: #b2352a; --alarm-deep: #8d251c; --alarm-ink: #ffab9d; --alarm-wash: #3a2320; --ask: #e8b95f; --ask-wash: #352f1d;
-  --round: 9px; --lift: inset 0 1px 0 rgba(255, 255, 255, .05), 0 14px 34px -22px rgba(0, 0, 0, .75);
+  --night: #100f0d; --page: #161512; --panel: #1d1c18; --raised: #272520; --wash: #322f29; --line: #2e2b25; --edge: #5a554a; --ink: #f2f0ea; --soft: #aea99b;
+  --key: #9fdfc1; --key-over: #c2efda; --key-ink: #0d2119; --mint: #86d3ae; --ok: #7fcda5; --alarm: #c93a2a; --alarm-deep: #9a2a1d; --alarm-ink: #ffad9f; --alarm-wash: #34201b; --ask: #e8b95f; --ask-wash: #302819;
+  --round: 14px; --lift: none;
   --text: "Public Sans", "Hindi", "Nirmala UI", system-ui, sans-serif; --data: "Source Code Pro", ui-monospace, Consolas, monospace;
   --side: max(20px, calc((100vw - 1400px) / 2), env(safe-area-inset-left, 0px));
 }
@@ -28,22 +29,22 @@ code, .data { font-family: var(--data); font-size: .92em; }
 [hidden] { display: none !important; }
 .skip { position: absolute; left: 12px; top: -60px; z-index: 9; background: var(--raised); padding: 12px 16px; } .skip:focus { top: 12px; }
 .busy { cursor: progress; }
-.panel { background: linear-gradient(180deg, #21392f, var(--panel) 140px); border: 1px solid var(--line); border-radius: var(--round); box-shadow: var(--lift); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--round); box-shadow: var(--lift); }
 /* light paper: a doctor's note, a letter */
-.sheet { color-scheme: light; --ink: #17231e; --soft: #4a5a53; --line: #cdd5cd; --edge: #74867d; --mint: #1f6a50; --ok: #1f6a50; background: #e8ebe3; color: var(--ink); border-radius: 4px; box-shadow: 0 1px 0 #fff inset, 0 12px 26px -16px rgba(0, 0, 0, .8); }
+.sheet { color-scheme: light; --ink: #1b1a17; --soft: #57534a; --line: #d8d3c6; --edge: #857f71; --mint: #1f6a50; --ok: #1f6a50; background: #f2f0ea; color: var(--ink); border-radius: 4px; box-shadow: 0 1px 0 #fff inset, 0 12px 26px -16px rgba(0, 0, 0, .8); }
 .soft { color: var(--soft); }
 
 /* the bar at the top of both pages */
-.bar { display: flex; align-items: center; gap: 6px 26px; min-height: 60px; background: var(--night); border-bottom: 1px solid var(--line); }
+.bar { display: flex; align-items: center; gap: 6px 26px; min-height: 64px; background: rgba(16, 15, 13, .94); border-bottom: 1px solid var(--line); }
 .brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 18px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; text-decoration: none; }
 .brand::before { content: ""; width: 24px; height: 24px; background: url("/favicon.svg") center / contain no-repeat; }
 
 button, input, textarea, select { font: inherit; color: inherit; }
-button, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 17px; border: 1px solid var(--edge); border-radius: 7px; background: var(--raised); color: var(--ink); font-weight: 600; line-height: 1.25; text-decoration: none; cursor: pointer; transition: background-color .15s, border-color .15s, color .15s; }
+button, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 9px 20px; border: 1px solid var(--edge); border-radius: 24px; background: transparent; color: var(--ink); font-weight: 600; line-height: 1.25; text-decoration: none; cursor: pointer; transition: background-color .15s, border-color .15s, color .15s; }
 button:hover:not(:disabled), .button:hover { background: var(--wash); border-color: var(--ink); } button:disabled { opacity: .5; cursor: default; }
 button.main, .button.main { background: var(--key); border-color: var(--key); color: var(--key-ink); } button.main:hover:not(:disabled), .button.main:hover { background: var(--key-over); border-color: var(--key-over); }
 button.plain { border-color: transparent; background: none; padding-inline: 8px; font-weight: 550; text-decoration: underline; text-underline-offset: .2em; } button.plain:hover:not(:disabled) { background: none; border-color: transparent; text-decoration-thickness: 2px; }
-input, textarea, select { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 7px; background: var(--night); } option { background: var(--night); color: var(--ink); } ::placeholder { color: #8ca69b; opacity: 1; }
+input, textarea, select { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 7px; background: var(--night); } option { background: var(--night); color: var(--ink); } ::placeholder { color: #8d8779; opacity: 1; }
 label { font-weight: 600; }
 :focus-visible { outline: 3px solid #9ccfff; outline-offset: 2px; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; } .row > input { flex: 1 1 200px; width: auto; }
@@ -60,7 +61,7 @@ td { padding: 9px 14px 9px 0; line-height: 1.4; vertical-align: top; } tbody tr:
 .status.sent::before { background: #a9e4cb; border-color: #a9e4cb; border-radius: 0; } .status.done::before { background: var(--ok); border-color: var(--ok); } .status.ask::before { border: 1.5px dashed var(--ask); background: var(--ask-wash); border-radius: 0; } .status.alarm { color: var(--alarm-ink); font-weight: 600; } .status.alarm::before { background: #ff5f4b; border-color: #ff5f4b; border-radius: 0; }
 
 /* words that are not kept: only a black bar of the same length is in the page */
-s { text-decoration: none; color: transparent; background: #141d19; border-radius: 1px; padding: 0 2px; user-select: none; }
+s { text-decoration: none; color: transparent; background: #14130f; border-radius: 1px; padding: 0 2px; user-select: none; }
 
 /* what the watcher compared */
 .compare .out > * { color: var(--soft); } .compare .differs { color: var(--ink) !important; font-weight: 650; } .compare .differs i { font-style: normal; font-weight: 400; }
