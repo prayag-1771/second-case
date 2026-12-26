@@ -49,6 +49,12 @@ for n in DATA["notes"]:
     for alarm in [a for a in d.alarms.values() if a.state == "waiting for a doctor"]:
         d.trail(alarm.thread)
         d.decide(alarm.id, "the district doctor", True)
+        for shop, counted in DATA["counts"].items():
+            batch = next(s["batch"] for s in alarm.shops if s["shop"] == DATA["shops"][shop])
+            d.count_bottles(alarm.id, DATA["shops"][shop], batch, counted["shelf"], counted["back"])
+    for of, family in list(d.families.items()):
+        if family.due(d.packs.day):
+            d.called(*of, "well")
 d.try_to_open("watcher", notes_of("asha"))
 took = time.time() - started
 
@@ -57,7 +63,8 @@ held = {}
 for alarm in d.alarms.values():
     turns = meko.call("conversation_get", datapack_id=d.packs.id(DISTRICT), agent_id="watcher", conversation_id=alarm.thread, include_messages=True)["messages"]
     letter = meko.call("artifact_get", content_hash=alarm.letter_hash, datapack_id=d.packs.id(DISTRICT), agent_id="watcher", conversation_id=alarm.thread)
-    held[alarm.id] = {"medicine": alarm.medicine, "batch": alarm.batch, "day": alarm.day, "patients": len(alarm.cases), "steps": len(turns), "letter": letter["filename"], "hash": alarm.letter_hash}
+    held[alarm.id] = {"medicine": alarm.medicine, "batch": alarm.batch, "day": alarm.day, "patients": len(alarm.cases), "steps": len(turns),
+                      "families": {k: sum(getattr(c, k) for c in alarm.reach.values()) for k in ("found", "reached", "ill", "safe")}, "bottles": {k: sum(s[k] for s in alarm.shops) for k in ("packs", "out")}, "letter": letter["filename"], "hash": alarm.letter_hash}
 
 log = d.packs.log
 made = [c for c in log if not c.get("refused")]

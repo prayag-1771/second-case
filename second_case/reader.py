@@ -17,6 +17,7 @@ SIGNS = {
     "kidney": {
         "name": "almost no urine",
         "ask": {"en": "Is the patient passing urine as usual? Is there vomiting?", "hi": "क्या मरीज़ को पेशाब ठीक से आ रहा है? उल्टी तो नहीं हो रही?"},
+        "warn": {"en": "passes little or no urine, or is vomiting", "hi": "अगर उसे पेशाब कम आ रहा है या उल्टी हो रही है"},
         "test": "diethylene glycol and ethylene glycol",
         "yes": r"anuri|oliguri|(no|nil|not passed|hardly any|without|less|reduced)\s+(any\s+)?(urine|urin)|urine (output )?(nil|none|stopped)"
                r"|(peshab|pesab|susu|urine)\s+(\w+\s+){0,2}?(band|nahi|nahin|nhi|ruk)|(पेशाब|सुसु|मूत्र)\s*(\S+\s+){0,2}?(नहीं|बंद|रुक)"
@@ -27,6 +28,7 @@ SIGNS = {
     "vision": {
         "name": "sudden loss of sight",
         "ask": {"en": "Can the patient see as usual? Is there vomiting?", "hi": "क्या मरीज़ को साफ़ दिख रहा है? उल्टी तो नहीं हो रही?"},
+        "warn": {"en": "cannot see clearly, or is vomiting", "hi": "अगर उसे साफ़ नहीं दिख रहा या उल्टी हो रही है"},
         "test": "methanol",
         "yes": r"sudden (loss of (sight|vision)|blindness)|(cannot|can't|unable to) see since|(achanak|suddenly)\s+(\w+\s+){0,3}(dikhna band|dikhai nahi)|अचानक\s*(\S+\s+){0,3}(दिखना बंद|दिखाई नहीं)",
         "no": r"cataract|injury to (the )?eye|known glaucoma",

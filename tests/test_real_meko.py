@@ -51,12 +51,20 @@ def test_story_on_a_real_server(district):
     assert (alarm.level, alarm.day, len(alarm.cases)) == ("second case", 8, 2)
     assert "What helps:" in alarm.guide
     steps = d.trail(alarm.thread)
-    assert steps[-1]["reasoning"] and steps[-1]["metadata"]["found_in_memory"] >= 1
+    assert [s["metadata"]["level"] for s in steps] == ["first", "second case", "families"]
+    assert steps[1]["reasoning"] and steps[1]["metadata"]["found_in_memory"] >= 1
+    # Sanjeevani's agent finds the note of day 7 by searching its own memory.
+    reader, pack = d.desk("note_reader", "sanj"), notes_of("sanj")
+    said = reader.call("conversation_get", pack, conversation_id=reader.standing(pack), include_messages=True)["messages"]
+    assert said[-1]["metadata"]["found_in_memory"] == 1 and alarm.reach["sanj"].found == 1
+    assert d.called(*next(iter(d.families)), "well").again == 15 and alarm.reach["sanj"].reached == 1
     assert "may not read" in d.try_to_open("watcher", notes_of("asha"))
 
     d.decide("A1", "Dr. Demo", True)
     kept = d.meko.call("artifact_get", content_hash=alarm.letter_hash, datapack_id=d.packs.id(DISTRICT), agent_id="watcher", conversation_id=alarm.thread)
     assert kept["filename"] == "hold-zukovin.md"
+    d.count_bottles("A1", "Neem Medical", "ZK207", 17, 0)
+    assert d.trail(alarm.thread)[-1]["metadata"]["level"] == "bottles"
 
     # The doctor's decision is shared knowledge now. Forget everything else: one case is enough.
     for _ in range(30):

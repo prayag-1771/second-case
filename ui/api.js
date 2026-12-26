@@ -1,9 +1,9 @@
 // Talking to the server. Both pages share the visitor's replay, which a cookie remembers.
-import { hospitals, last_day } from "../data/district.json";
+import { hospitals, last_day, shops } from "../data/district.json";
 import { el } from "./dom.js";
 
 /** A district without patients, as the server describes it. The pages draw this while the server wakes. */
-export const EMPTY = { day: 0, lastDay: last_day, nextDay: 1, hospitals, cases: [], visits: [], alarms: [], patients: 0 };
+export const EMPTY = { day: 0, lastDay: last_day, nextDay: 1, hospitals, shops, cases: [], visits: [], alarms: [], families: [], patients: 0 };
 
 export async function api(path, body) {
   const reply = await fetch(`/api${path}`, { method: body === undefined ? "GET" : "POST", headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }).catch(() => null);

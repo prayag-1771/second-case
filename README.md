@@ -8,9 +8,13 @@ In September 2025, a contaminated cough syrup gave children in Chhindwara, India
 
 Second Case gives each hospital a team of agents that share one governed memory. Patient notes stay inside the hospital. Only an anonymous signal goes out: the sign, the medicine, the batch and the day. When a second similar case appears at another hospital, a doctor is called.
 
+Then the agents help to reach everybody else who was given the medicine, before they fall ill.
+
 ![Day 8 of the replay: a model of the district, where red lines join two hospitals through the shared memory, next to the live list of calls the agents made to Meko](docs/replay.webp)
 
 In the replay, a doctor is called on day 8, at the second sick child. Each hospital alone notices nothing in 24 days.
+
+On the same day, a third hospital's agent finds a child in its own old notes who was given the same syrup and was still well. The note of the day before says "Follow up not needed".
 
 ![What stays and what leaves: the note with the name and phone crossed out stays at the hospital, and only five fixed fields go to the district](docs/signal.webp)
 
@@ -28,8 +32,9 @@ In the replay, a doctor is called on day 8, at the second sick child. Each hospi
 
 | Where you sit | What you do there |
 |---|---|
-| At one of four hospitals | Write a doctor's note, check what the agents read, answer their questions, see which medicines to stop, find an earlier patient |
-| As the district doctor | See which alarms wait, what counted and what was left out, then confirm and print the letter, or turn the alarm down with a reason |
+| At one of four hospitals | Write a doctor's note, check what the agents read, answer their questions, see which medicines to stop, and call the families who were given one |
+| As the district doctor | See which alarms wait, what counted and what was left out, then confirm and print the letter, or turn the alarm down with a reason. Follow the calls and the bottles until everyone is safe |
+| At one of five medicine shops | See what to stop selling, count the bottles, and print a notice for the counter in English and Hindi |
 
 ![The hospital's desk: a doctor's note, what the agents read from it to check, and what stays and what goes to the district](docs/hospital.webp)
 
@@ -37,14 +42,28 @@ Nothing is kept or sent until the doctor who wrote the note has checked it.
 
 ![The district doctor's desk: one alarm waits, with the two matching patients, the shops that were sent the batch, and what to do](docs/desk.webp)
 
+## After the alarm: reach everyone
+
+The next sick child already has the bottle at home. In Chhindwara, 157 bottles had been sold through at least eight shops ([Free Press Journal](https://www.freepressjournal.in/bhopal/mp-cough-syrup-death-157-bottles-of-coldriff-syrup-sold-in-chhindwara-raids-continue)). In The Gambia in 2022, health workers went from house to house to collect the syrups ([CDC](https://www.cdc.gov/mmwr/volumes/72/wr/mm7209a1.htm)).
+
+1. **Find who else was given it.** Every hospital's note reader searches its own old notes for the medicine. It lists the patients who were not ill when they were seen, with the case number, so the hospital finds the family in its own register.
+2. **Call them, twice.** The desk shows what to say in English and Hindi, and takes one of three answers: well, ill, or no answer. A family that is well is called again after 7 days. In The Gambia, half of the children with known dates stopped passing urine within 5 days of the first symptom, and three in four within 7 days ([CDC](https://www.cdc.gov/mmwr/volumes/72/wr/mm7209a1.htm)).
+3. **Count every bottle.** Each shop says how many are on its shelf and how many came back. The rest is still out.
+
+![A hospital's desk after the alarm: one family to call, what to say in English and Hindi, and the answers to choose from](docs/families.webp)
+
+The district's doctor sees numbers only: how many families each hospital found, reached and found safe, and how many bottles are still out. Who the families are never leaves their hospital.
+
+![The district doctor's desk after confirming: one of one family reached, three of four shops have counted, and up to 72 bottles still out](docs/follow-up.webp)
+
 ## The agents
 
 | Agent | Job | Datapacks it can open |
 |---|---|---|
-| Note reader | Reads a doctor's note in English, Hindi or both | its own hospital's notes |
-| Medicine checker | Sees that the medicine is missing and asks the nurse | its own hospital's notes |
-| Signal sharer | Sends the anonymous, signed signal | reads its hospital, writes to the district |
-| Watcher | Compares each new signal with everything the district remembers | district signals only |
+| Note reader | Reads a doctor's note in English, Hindi or both. After an alarm, searches the old notes for others who were given the medicine | its own hospital's notes |
+| Medicine checker | Sees that the medicine is missing and asks the nurse. Keeps what each called family said | its own hospital's notes |
+| Signal sharer | Sends the anonymous, signed signal, and later the number of families reached | reads its hospital, writes to the district |
+| Watcher | Compares each new signal with everything the district remembers. Adds up the families and the bottles | district signals only |
 | Auditor | Shows why a doctor was called | district signals, read only |
 
 A language model reads the notes. Plain code decides when to call a doctor, and a doctor decides every alarm. Nothing is sent anywhere automatically.
@@ -55,12 +74,13 @@ A language model reads the notes. Plain code decides when to call a doctor, and 
 |---|---|
 | Datapacks | One per hospital and one for the district, so access is separated by design |
 | Memory | Each case in its hospital, each anonymous signal in the district |
+| Memory search | After an alarm, each hospital finds its old notes that name the medicine |
 | Context search | The watcher looks for similar cases by meaning, and for lessons |
 | Knowledge files | The WHO alert on contaminated syrups, uploaded once and quoted on every matching alarm |
 | Promotion | A doctor's decision becomes shared knowledge. After a confirmed case, one new case is enough to call a doctor. After a false alarm, it waits for a third hospital |
-| Conversations | Every step with its reason, its plan, what counted and what was left out |
+| Conversations | Every step with its reason, its plan, what counted and what was left out. Hospitals send their signed counts in one that only the watcher and the auditor can read |
 | Artifacts | The letter asking the Drugs Control Officer to hold the sale |
-| Postgres | Exact counts of signals, and which shops were sent the batch |
+| Postgres | Exact counts of signals, which shops were sent the batch, and the bottles they counted |
 | Token tracking | The tokens each note took to read (Meko cloud only) |
 
 ![Five datapacks, what each agent may open, and what the calls are for. The watcher tried to open a hospital's notes and was refused](docs/memory.webp)
@@ -73,7 +93,7 @@ How the watcher uses the shared memory, measured on a real Meko server holding 3
 | Text the watcher has to read per question | about 292 tokens instead of 8,635 |
 | Time per search | about 0.17 seconds |
 
-A whole run of the 24 days on a real Meko server took 101 calls and 11 seconds, typically 55 ms a call. One attempt to open a closed datapack was refused. Asked again at the end, Meko still held every step behind the alarm and the letter. Every call is in [data/real_run.json](data/real_run.json), and `python eval/real_run.py` repeats it.
+A whole run of the 24 days on a real Meko server took 125 calls and 12 seconds, typically 51 ms a call, with the calls to the families and the bottle counts. One attempt to open a closed datapack was refused. Asked again at the end, Meko still held every step behind the alarm and the letter. Every call is in [data/real_run.json](data/real_run.json), and `python eval/real_run.py` repeats it.
 
 [docs/how-it-uses-meko.md](docs/how-it-uses-meko.md) follows one alarm through every step.
 
@@ -103,7 +123,7 @@ The public copy keeps its pages on Vercel (`ui/vercel.json`) and its server on R
 python -m pytest tests
 ```
 
-23 tests. One plays the whole story on a real Meko server, and is skipped if none is set.
+30 tests. One plays the whole story on a real Meko server, and is skipped if none is set.
 
 **To change the page.** Its source is in `ui/` and the built page is in `web/`, so you need Node 22 only for this: `npm install`, then `npm run build`. The district is drawn with three.js. If the browser cannot draw it, the timeline takes its place, and with reduced motion switched on nothing moves.
 
@@ -144,12 +164,14 @@ A false sign at one hospital does not call a doctor by itself. Run it with `pyth
 - Names, phone numbers and record numbers are removed before a note is kept. The desk shows what stays and what goes before anything is saved.
 - When the doctor corrects a reading, the correction is written into the hospital's own trail.
 - A signal is built from fixed fields, so no text from a note can slip into it.
-- Each hospital signs its signals. A signal with the wrong seal is ignored and shown in the trail.
+- Each hospital signs its signals and its counts. One with the wrong seal is ignored.
+- A hospital sees only its own families, and a shop sees only its own bottles and no patient at all.
 - An agent that tries to open a datapack outside its list is refused, and the attempt stands in the log on the front page.
 
 ## Limits
 
 - All patients, hospitals, shops and medicines here are invented, and the simulations use assumed rates.
+- Somebody who was never seen at a hospital is in no note. For them there is the shop's notice, and the count of bottles still out.
 - The desk has no sign-in. You pick a seat from a list, because this is a practice district.
 - The removal of names follows patterns and can miss an unusual one. That is why notes never leave the hospital.
 - It is not a medical device and must not be used to treat anyone.

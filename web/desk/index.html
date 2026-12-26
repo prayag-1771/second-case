@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The desk | Second Case</title>
-  <meta name="description" content="Write a doctor's note, check what the agents read, answer their questions, and decide the alarms that wait.">
+  <meta name="description" content="Write a doctor's note, check what the agents read, decide the alarms that wait, and reach everyone who was given the medicine.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://second-case.vercel.app/desk/">
   <meta property="og:title" content="The desk | Second Case">
@@ -82,12 +82,18 @@
           <h2 id="questions-title">The agents ask</h2>
           <div id="asked"></div>
         </section>
+        <section class="card" id="calls" aria-labelledby="calls-title" hidden>
+          <h2 id="calls-title">Families to call</h2>
+          <div id="families"></div>
+        </section>
         <section class="card holds" id="holds" aria-labelledby="holds-title">
           <h2 id="holds-title">Medicines to stop</h2>
           <div id="held"></div>
         </section>
       </div>
     </div>
+
+    <div class="shop" id="shop" hidden></div>
 
     <div class="doctor" id="doctor" hidden>
       <nav class="card queue" aria-label="Alarms" id="queue"></nav>

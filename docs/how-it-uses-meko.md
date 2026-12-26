@@ -15,6 +15,7 @@ flowchart LR
   D --> W[Watcher] --> A{Second similar case?}
   A -- yes --> DR[Doctor decides]
   DR -- lesson and letter --> D
+  A -- who else was given it? --> N1 & N2
   AU[Auditor] -- reads the trail --> D
 ```
 
@@ -55,9 +56,23 @@ The watcher searches the shared memory (`context_search`) and writes its step do
 
 Then it asks the shared guide what helps (`knowledgebase_search`) and shows the passage to the doctor, who sees at once which test to ask for. The guide is the WHO alert on contaminated syrups, uploaded once (`knowledgebase_upload_document`).
 
+**Who else was given it?** At once, the note reader of every hospital searches its own old notes (`memory_search`). Sanjeevani's agent finds a note of day 7: "5y F. Khansi, Zukovin se aaram hai. Peshab theek. Follow up not needed." The child had no sign, so no signal had been sent. The hospital sees the case number and calls the family. To the district goes only a signed count, in a conversation that hospitals can write to and not read:
+
+> Day 8: hospital sanj found 1, reached 0, ill 0, safe 0.
+
+The watcher opens that conversation (`conversation_get`), checks each seal and adds up:
+
+> **All 4 hospitals searched their own notes. 1 more patient was given it, and not ill then.**
+
+Each call to the family is written into the hospital's own trail by the medicine checker, and a new count goes out. A family that is well is called again after 7 days.
+
 **The doctor confirms.** The letter to the Drugs Control Officer is kept as an artifact (`artifact_put`), and its hash goes into the trail. The lesson is promoted from memory to shared knowledge (`memory_promote`):
 
 > Confirmed: almost no urine after Zukovin, batch ZK207. 2 patients at 2 hospitals by day 8. One new case is enough to call a doctor.
+
+**The shops count.** The watcher writes each count into the same trail:
+
+> Neem Medical was sent 48: 17 on the shelf, 0 brought back, 31 still out.
 
 **Day 14, Asha Children's Clinic.** One child arrives with the same sign and medicine. The watcher finds the lesson in the shared knowledge and does not wait for a second:
 
@@ -73,6 +88,7 @@ If the doctor had turned the alarm down, the lesson would say so, and the watche
 
 - The watcher asks by meaning, in one call, and gets signals and lessons together.
 - Lessons change what the agents do next, without a code change.
+- An old note can answer a question that nobody had when it was written.
 - The trail is written by the same calls that do the work, so it cannot drift from what happened.
 
 Exact counting still uses SQL. Search finds what is similar, and SQL makes sure no case is missed. Each cloud datapack has its own Postgres database for this.
@@ -89,7 +105,7 @@ On a real Meko server with 300 signals and 20 questions:
 
 `python eval/search_quality.py` repeats it.
 
-The 24 days on a real server, with one alarm confirmed on the way: 101 calls in 11 seconds, typically 55 ms a call, and one refused. `python eval/real_run.py` repeats it and writes [data/real_run.json](../data/real_run.json). `tests/test_real_meko.py` checks the same story step by step.
+The 24 days on a real server, with one alarm confirmed on the way, one family called twice and four shops counted: 125 calls in 12 seconds, typically 51 ms a call, and one refused. `python eval/real_run.py` repeats it and writes [data/real_run.json](../data/real_run.json). `tests/test_real_meko.py` checks the same story step by step.
 
 ## What is not tested yet
 

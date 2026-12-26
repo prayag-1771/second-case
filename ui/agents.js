@@ -17,6 +17,7 @@ export const JOBS = {
 
 export const USES = {
   memory_add: "Keeps each note in its own hospital, and each signal in the district",
+  memory_search: "Finds older notes that name a medicine under alarm, inside each hospital",
   context_search: "Finds similar signals and past decisions by meaning, in one question",
   knowledgebase_upload_document: "Files the WHO alert on contaminated syrups, once",
   knowledgebase_search: "Finds the passage that says which test to ask for",

@@ -133,7 +133,7 @@ def state(desk: Desk, viewer: str) -> dict:
     return {
         "day": desk.day, "lastDay": DATA["last_day"], "nextDay": upcoming, "hospitals": d.hospitals, "viewer": viewer, "cases": cases,
         "visits": visits, "alarms": alarms, "families": families, "shops": DATA["shops"], "aloneDay": alone(signals), "patients": len(d.cases),
-        "signs": {k: s["name"] for k, s in SIGNS.items()}, "ask": {s["name"]: s["ask"] for s in SIGNS.values()}, "medicines": MEDICINES,
+        "signs": {k: s["name"] for k, s in SIGNS.items()}, "words": {s["name"]: {"ask": s["ask"], "warn": s["warn"]} for s in SIGNS.values()}, "medicines": MEDICINES,
         "memory": d.meko.name, "records": d.records.kind, "model": d.model.name if d.model else "", "usage": d.usage, "refused": len(d.refusals), "calls": calls,
     }
 
