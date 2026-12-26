@@ -16,6 +16,7 @@ from dataclasses import asdict, dataclass
 SIGNS = {
     "kidney": {
         "name": "almost no urine",
+        "ask": {"en": "Is the patient passing urine as usual? Is there vomiting?", "hi": "क्या मरीज़ को पेशाब ठीक से आ रहा है? उल्टी तो नहीं हो रही?"},
         "test": "diethylene glycol and ethylene glycol",
         "yes": r"anuri|oliguri|(no|nil|not passed|hardly any|without|less|reduced)\s+(any\s+)?(urine|urin)|urine (output )?(nil|none|stopped)"
                r"|(peshab|pesab|susu|urine)\s+(\w+\s+){0,2}?(band|nahi|nahin|nhi|ruk)|(पेशाब|सुसु|मूत्र)\s*(\S+\s+){0,2}?(नहीं|बंद|रुक)"
@@ -25,6 +26,7 @@ SIGNS = {
     },
     "vision": {
         "name": "sudden loss of sight",
+        "ask": {"en": "Can the patient see as usual? Is there vomiting?", "hi": "क्या मरीज़ को साफ़ दिख रहा है? उल्टी तो नहीं हो रही?"},
         "test": "methanol",
         "yes": r"sudden (loss of (sight|vision)|blindness)|(cannot|can't|unable to) see since|(achanak|suddenly)\s+(\w+\s+){0,3}(dikhna band|dikhai nahi)|अचानक\s*(\S+\s+){0,3}(दिखना बंद|दिखाई नहीं)",
         "no": r"cataract|injury to (the )?eye|known glaucoma",
@@ -32,7 +34,7 @@ SIGNS = {
 }
 MEDICINES = ("Zukovin", "Tuvelix DX", "Brompira", "Febzano", "Kolvanta")
 HINDI_NAMES = {"ज़ुकोविन": "Zukovin", "जुकोविन": "Zukovin", "टुवेलिक्स": "Tuvelix DX", "ब्रोमपिरा": "Brompira", "फेबज़ानो": "Febzano", "फेबजानो": "Febzano", "कोलवांटा": "Kolvanta"}
-BATCH = re.compile(r"\b([A-Z]{2,3})[\s-]?(\d{2,4})\b", re.I)
+CLOSE = 0.8  # how alike a spelling must be to count as the medicine
 
 
 @dataclass
@@ -54,25 +56,26 @@ class Facts:
         return {**asdict(self), "age_band": self.age_band}
 
 
+def _likeness(text: str, name: str) -> float:
+    """How close the spelling in a text comes to a medicine's name, from 0 to 1."""
+    words = re.findall(r"[a-z]+", text.lower())
+    pieces = {"".join(words[i:i + size]) for size in (1, 2) for i in range(len(words) - size + 1)}
+    targets = {re.sub("[^a-z]", "", part) for part in (name.lower(), name.lower().split()[0])}
+    return max((difflib.SequenceMatcher(None, piece, target).ratio() for piece in pieces if len(piece) >= 5 for target in targets), default=0.0)
+
+
 def find_medicine(text: str) -> str:
     """The known medicine a note names, allowing for spelling. "" when none is close."""
     for hindi, name in HINDI_NAMES.items():
         if hindi in text:
             return name
-    words = re.findall(r"[a-z]+", text.lower())
-    best, score = "", 0.0
-    for size in (1, 2):
-        for i in range(len(words) - size + 1):
-            piece = "".join(words[i:i + size])
-            if len(piece) < 5:
-                continue
-            for name in MEDICINES:
-                target = re.sub("[^a-z]", "", name.lower())
-                short = re.sub("[^a-z]", "", name.lower().split()[0])
-                close = max(difflib.SequenceMatcher(None, piece, t).ratio() for t in (target, short))
-                if close > score:
-                    best, score = name, close
-    return best if score >= 0.8 else ""
+    score, best = max((_likeness(text, name), name) for name in MEDICINES)
+    return best if score >= CLOSE else ""
+
+
+def names(text: str, medicine: str) -> bool:
+    """Whether a note names this medicine, also when it names others too."""
+    return any(hindi in text for hindi, name in HINDI_NAMES.items() if name == medicine) or _likeness(text, medicine) >= CLOSE
 
 
 def find_batch(text: str) -> str:

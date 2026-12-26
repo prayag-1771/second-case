@@ -19,6 +19,8 @@ TABLES = (
         medicine TEXT, batch TEXT, day INTEGER, seal TEXT, replay TEXT, PRIMARY KEY (replay, case_code, version))""",
     """CREATE TABLE IF NOT EXISTS deliveries (
         shop TEXT, area TEXT, wholesaler TEXT, medicine TEXT, batch TEXT, packs INTEGER, day INTEGER)""",
+    """CREATE TABLE IF NOT EXISTS bottles (
+        shop TEXT, medicine TEXT, batch TEXT, shelf INTEGER, back INTEGER, day INTEGER, replay TEXT, PRIMARY KEY (replay, shop, medicine, batch))""",
 )
 
 
@@ -74,11 +76,24 @@ class Records:
             for r in rows:
                 self.run("INSERT INTO deliveries VALUES (?,?,?,?,?,?,?)", (r["shop"], r["area"], r["wholesaler"], r["medicine"], r["batch"], r["packs"], r["day"]))
 
+    def count(self, shop: str, medicine: str, batch: str, shelf: int, back: int, day: int) -> None:
+        """A shop's count of one batch. A new count takes the place of the old one."""
+        self.run("""INSERT INTO bottles VALUES (?,?,?,?,?,?,?) ON CONFLICT (replay, shop, medicine, batch)
+            DO UPDATE SET shelf = excluded.shelf, back = excluded.back, day = excluded.day""", (shop, medicine, batch, shelf, back, day, self.replay))
+
     def shops_with(self, medicine: str, batch: str = "") -> list[dict]:
-        """Shops that were sent this medicine, or only this batch when it is known."""
+        """Shops that were sent this medicine, or only this batch when it is known, and what each has
+        counted since. `out` is how many bottles were sold and have not come back."""
         rows = self.run("""SELECT shop, area, wholesaler, batch, SUM(packs) FROM deliveries
             WHERE medicine = ? AND (? = '' OR batch = ?) GROUP BY shop, area, wholesaler, batch ORDER BY SUM(packs) DESC, shop""", (medicine, batch, batch))
-        return [dict(zip(("shop", "area", "wholesaler", "batch", "packs"), r)) for r in rows]
+        counted = {r[:2]: r[2:] for r in self.run("SELECT shop, batch, shelf, back FROM bottles WHERE replay = ? AND medicine = ?", (self.replay, medicine))}
+        shops = []
+        for shop, area, wholesaler, of, packs in rows:
+            shelf, back = counted.get((shop, of), (None, None))
+            shops.append({"shop": shop, "area": area, "wholesaler": wholesaler, "batch": of, "packs": packs, "shelf": shelf, "back": back,
+                          "out": None if shelf is None else packs - shelf - back})
+        return shops
 
     def clear(self) -> None:
         self.run("DELETE FROM signals WHERE replay = ?", (self.replay,))
+        self.run("DELETE FROM bottles WHERE replay = ?", (self.replay,))

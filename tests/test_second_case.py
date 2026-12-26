@@ -7,9 +7,9 @@ import httpx
 import pytest
 
 from second_case.access import DISTRICT, RULES, WRITES, Desk, NotAllowed, Packs, notes_of
-from second_case.district import District, alone, judge
+from second_case.district import CALL_AGAIN, District, alone, judge
 from second_case.meko import LocalMeko, MekoCloud, MekoError
-from second_case.reader import Model, by_rules, find_medicine, read_note
+from second_case.reader import Model, by_rules, find_medicine, names, read_note
 from second_case.records import Records
 from second_case.signals import Signal, without_identity
 
@@ -96,7 +96,8 @@ def test_forged_or_changed_signals_do_not_count():
     d.admit("asha", "4y F, nil urine output, Zukovin batch ZK207", 6)      # a real second case
     alarm = d.alarms["A1"]
     assert "FAKE" not in [s.case for s in alarm.cases]
-    assert any("seal" in x["why"] for x in d.trail(alarm.thread)[-1]["metadata"]["left_out"])
+    called = next(s for s in d.trail(alarm.thread) if len(s["metadata"].get("counted", [])) > 1)
+    assert any("seal" in x["why"] for x in called["metadata"]["left_out"])
     real = next(c.signal for c in d.cases.values() if c.signal)
     assert real.genuine(d.keys["civil"]) and not replace(real, medicine="Febzano").genuine(d.keys["civil"])
 
@@ -176,7 +177,7 @@ def test_web_app_keeps_notes_inside_their_hospital():
     assert web.post("/api/alarms/A1/decide?viewer_name=devli", json={"yes": True}).status_code == 403
     done = web.post("/api/alarms/A1/decide?viewer_name=district", json={"yes": True}).json()["alarms"][0]
     assert done["state"] == "confirmed" and "Civil Hospital" in done["letter"]
-    assert len(web.get("/api/alarms/A1/trail").json()) == 3
+    assert [s["metadata"]["level"] for s in web.get("/api/alarms/A1/trail").json()] == ["first", "second case", "families", "decision"]
     assert not web.get("/api/state?viewer_name=civil").json()["alarms"][0]["letter"]
 
 
@@ -266,11 +267,119 @@ def test_a_new_replay_does_not_count_an_old_one():
     first.decide("A1", "Dr. Demo", True)
     records.clear()
     second = play(District(meko, records, DATA["hospitals"], replay="BBBB"), until=8)
-    assert second.alarms["A1"].level == "second case" and len(second.trail(second.alarms["A1"].thread)) == 2
+    assert second.alarms["A1"].level == "second case" and len(second.trail(second.alarms["A1"].thread)) == 3
+    assert [f.hospital for f in second.families.values()] == ["sanj"]  # the older replay's notes are in the same memory
     assert len(meko.data["datapacks"]) == 5
 
 
+def test_every_hospital_searches_its_old_notes_after_an_alarm():
+    d = play(district(), until=7)
+    assert not d.families
+    play_day_8 = [n for n in DATA["notes"] if n["day"] == 8][0]
+    d.admit("asha", "9y F. On Febzano, and zukovinn syrup from last week. Urine normal.", 8)       # names two medicines
+    d.admit("civil", "30y M. Cough, took Zukovin batch ZK198. Peshab theek.", 8)                    # another batch
+    d.answer(d.admit("devli", play_day_8["note"], 8).id, DATA["answers"]["8"])
+    listed = {d.cases[f.case].note[:12]: f for f in d.families.values()}
+    assert set(listed) == {"5y F. Khansi", "9y F. On Feb"} and all(f.state == "to call" for f in listed.values())
+    assert {h: c.found for h, c in d.alarms["A1"].reach.items()} == {"civil": 0, "devli": 0, "asha": 1, "sanj": 1}
+    # The district learns how many, and never who.
+    ours = [f.case for f in d.families.values()]
+    shared = json.dumps([c for c in d.meko.data["conversations"].values() if c["pack"] == d.packs.id(DISTRICT)], ensure_ascii=False)
+    assert not any(case in shared for case in ours) and "Khansi" not in shared
+    # Somebody who comes later with the same medicine, and is well, is listed at once.
+    d.admit("devli", "7y M. Cold. Zukovin at night. Urine normal.", 9)
+    assert d.alarms["A1"].reach["devli"].found == 1
+    d.decide("A1", "Dr. Demo", True)
+    assert "3 more patients were given it" in d.alarms["A1"].letter
+
+
+def test_a_family_is_called_until_it_is_safe():
+    d = play(district(), until=8)
+    (alarm, case), family = next(iter(d.families.items()))
+    d.called(alarm, case, "no answer")
+    assert (family.state, family.tries, family.due(8)) == ("no answer", 1, True)
+    d.called(alarm, case, "well")
+    assert (family.state, family.tries, family.again, family.due(8)) == ("well", 0, 8 + CALL_AGAIN, False)
+    with pytest.raises(ValueError, match="second call is on day 15"):
+        d.called(alarm, case, "well")
+    d.packs.day = 15
+    assert family.due(15) and d.called(alarm, case, "well").state == "safe"
+    count = d.alarms[alarm].reach["sanj"]
+    assert (count.found, count.reached, count.ill, count.safe) == (1, 1, 0, 1) and count.genuine(d.keys["sanj"])
+    assert not replace(count, safe=0).genuine(d.keys["sanj"])
+    with pytest.raises(ValueError, match="no more calls"):
+        d.called(alarm, case, "ill")
+
+
+def test_a_bottle_from_another_batch_ends_the_calls_unless_the_patient_is_ill():
+    for said, state in (("well", "safe"), ("ill", "ill")):
+        d = play(district(), until=8)
+        family = d.called(*next(iter(d.families)), said, "ZK198")
+        assert family.state == state and d.cases[family.case].facts.batch == "ZK198"
+
+
+def test_a_turned_down_alarm_calls_nobody():
+    d = play(district(), until=8)
+    d.decide("A1", "Dr. Demo", False, "Same food")
+    with pytest.raises(ValueError, match="turned this alarm down"):
+        d.called(*next(iter(d.families)), "well")
+
+
+def test_shops_count_until_every_bottle_is_known():
+    d = play(district(), until=8)
+    with pytest.raises(ValueError, match="after the doctor"):
+        d.count_bottles("A1", "Neem Medical", "ZK207", 17, 0)
+    d.decide("A1", "Dr. Demo", True)
+    with pytest.raises(ValueError, match="more than the 48 bottles"):
+        d.count_bottles("A1", "Neem Medical", "ZK207", 40, 9)
+    with pytest.raises(KeyError):
+        d.count_bottles("A1", "Lake Medicos", "ZK198", 1, 1)
+    for shelf, out in ((17, 31), (15, 33)):  # the second count takes the place of the first
+        shops = {s["shop"]: s["out"] for s in d.count_bottles("A1", "Neem Medical", "ZK207", shelf, 0).shops}
+        assert shops == {"Neem Medical": out, "Devli Drug House": None, "Station Chemist": None, "Asha Pharmacy": None}
+    assert d.trail(d.alarms["A1"].thread)[-1]["metadata"]["out"] == 33 + 36 + 24 + 12
+
+
+def test_each_seat_sees_and_does_only_its_own_part():
+    from fastapi.testclient import TestClient
+
+    from second_case.app import create_app
+
+    web = TestClient(create_app())
+    web.get("/api/state")
+    for _ in range(9):
+        web.post("/api/next", json={})
+    asked = next(c for c in web.get("/api/state?viewer_name=devli").json()["cases"] if c["question"])
+    web.post(f"/api/cases/{asked['id']}/answer?viewer_name=devli", json={"text": "Zukovin, batch ZK-207"})
+    assert not web.get("/api/state?viewer_name=neem").json()["alarms"]  # shops hear of it once a doctor has confirmed it
+    sanj, doctor = (web.get(f"/api/state?viewer_name={v}").json() for v in ("sanj", "district"))
+    (family,) = sanj["families"]
+    assert family["due"] and not sanj["alarms"][0]["reach"] and not doctor["families"]
+    assert next(r for r in doctor["alarms"][0]["reach"] if r["hospital"] == "sanj") == {"hospital": "sanj", "found": 1, "reached": 0, "ill": 0, "safe": 0}
+    call = f"/api/alarms/A1/families/{family['case']}"
+    assert web.post(f"{call}?viewer_name=civil", json={"said": "well"}).status_code == 403
+    assert web.post(f"{call}?viewer_name=sanj", json={"said": "fine"}).status_code == 422
+    assert web.post(f"{call}?viewer_name=sanj", json={"said": "well", "batch": "zk 207"}).json()["families"][0]["again"] == 15
+    assert web.post(f"{call}?viewer_name=sanj", json={"said": "well"}).status_code == 409
+    web.post("/api/alarms/A1/decide?viewer_name=district", json={"yes": True})
+    shop = web.get("/api/state?viewer_name=neem").json()
+    assert not shop["cases"] and not shop["visits"] and not shop["families"] and not shop["alarms"][0]["letter"] and not shop["alarms"][0]["cases"]
+    assert [s["shop"] for s in shop["alarms"][0]["shops"]] == ["Neem Medical"] and not web.get("/api/state?viewer_name=lake").json()["alarms"]
+    count = {"batch": "ZK207", "shelf": 17, "back": 0}
+    assert web.post("/api/alarms/A1/bottles?viewer_name=civil", json=count).status_code == 403
+    assert web.post("/api/alarms/A1/bottles?viewer_name=lake", json=count).status_code == 404
+    assert web.post("/api/alarms/A1/bottles?viewer_name=neem", json=count).json()["alarms"][0]["shops"][0]["out"] == 31
+    assert web.post("/api/read", json={"hospital": "neem", "note": "4y F, no urine"}).status_code == 403
+
+
+def test_the_practice_counts_fit_what_was_sent():
+    sent = {(r["shop"], r["batch"]): r["packs"] for r in DATA["deliveries"]}
+    assert {r["shop"] for r in DATA["deliveries"]} == set(DATA["shops"].values())
+    assert all(c["shelf"] + c["back"] <= sent[DATA["shops"][shop], "ZK207"] for shop, c in DATA["counts"].items())
+
+
 def test_medicine_names():
+    assert names("On Febzano, and zukovinn syrup", "Zukovin") and names("ज़ुकोविन सिरप", "Zukovin") and not names("On Febzano", "Zukovin")
     assert find_medicine("zukovinn syrup") == "Zukovin" and find_medicine("Tuvelix") == "Tuvelix DX"
     assert find_medicine("paracetamol") == "" and find_medicine("fever and cough") == ""
 

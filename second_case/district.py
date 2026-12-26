@@ -9,15 +9,17 @@ import base64
 import hashlib
 import secrets
 import threading
+from collections import Counter
 from dataclasses import dataclass, field, replace
 
 from .access import DISTRICT, Desk, NotAllowed, Packs, notes_of
 from .meko import MekoError
-from .reader import SIGNS, Facts, Model, find_batch, find_medicine, read_note
+from .reader import SIGNS, Facts, Model, find_batch, find_medicine, names, read_note
 from .records import Records
-from .signals import Signal, without_identity
+from .signals import Count, Signal, without_identity
 
 WINDOW = 45        # days in which cases count as similar
+CALL_AGAIN = 7     # days until the second call to a family whose child was still well
 CALL, STRONG, KNOWN, ASK, FIRST = "second case", "strong", "known pattern", "ask", "first"
 
 
@@ -50,6 +52,27 @@ class Alarm:
     shops: list[dict] = field(default_factory=list)
     thread: str = ""
     guide: str = ""     # the passage of the guide that the search found
+    searched: str | None = None  # the batch the hospitals last searched their old notes for
+    counts: str = ""    # the conversation in which the hospitals send their counts
+    reach: dict[str, Count] = field(default_factory=dict)  # each hospital's newest count
+
+
+@dataclass
+class Family:
+    """Somebody who was given the medicine and was not ill when a hospital saw them.
+    Only that hospital knows who it is. The case code leads to the name in its own register."""
+    alarm: str
+    case: str
+    hospital: str
+    found: int               # the day
+    state: str = "to call"   # then "no answer", "well", "ill" or "safe"
+    called: int = 0          # the day of the last call
+    again: int = 0           # the day of the second call, for a family that is well
+    tries: int = 0           # calls in a row that nobody answered
+    other_batch: str = ""
+
+    def due(self, day: int) -> bool:
+        return self.state in ("to call", "no answer") or (self.state == "well" and day >= self.again)
 
 
 def judge(new: Signal, others: list[Signal], confirmed: bool = False, turned_down: bool = False) -> tuple[str, list[Signal], list[dict]]:
@@ -94,6 +117,7 @@ class District:
         self.refusals: list[dict] = []
         self.cases: dict[str, Case] = {}
         self.alarms: dict[str, Alarm] = {}
+        self.families: dict[tuple[str, str], Family] = {}  # by alarm and case
         self.signal_memory: dict[str, str] = {}
         self.usage = {"model": 0}
         self.readings: dict[str, Facts] = {}  # notes that were read, but not saved yet
@@ -135,7 +159,7 @@ class District:
             reader = self.desk("note_reader", hospital)
             case.thread = reader.thread(pack, f"case-{case.id}", f"Case {case.id}")
             found = f"{SIGNS[facts.sign]['name']}" if facts.sign else "nothing that needs a second look"
-            reader.call("memory_add", pack, text=f"Day {day}, case {case.id}: {clean}", conversation_id=case.thread, metadata={"case": case.id, "day": day})
+            reader.call("memory_add", pack, text=f"Day {day}, case {case.id}: {clean}{self.mark}", conversation_id=case.thread, metadata={"case": case.id, "day": day})
             reader.write_turn(
                 pack, case.thread, "Read this note.", f"Found: {found}. Medicine: {facts.medicine or 'not named'}. Batch: {facts.batch or 'not named'}.",
                 f"Read by {facts.read_by}. The name, phone and record number were removed first.{seen}",
@@ -147,6 +171,10 @@ class District:
                 if not facts.medicine:
                     self._ask_for_medicine(case)
                 self._share(case)
+            else:
+                for alarm in list(self.alarms.values()):
+                    if self._add_family(alarm, case):
+                        self._send_counts(alarm, [hospital])
             return case
 
     def _count_tokens(self, desk: Desk, pack: str, thread: str, tokens: int) -> None:
@@ -248,6 +276,8 @@ class District:
                 steps,
                 {"level": level, "case": new.case, "day": new.day, "counted": [s.case for s in counted], "left_out": left_out,
                  "found_in_memory": remembered, "lessons": lessons[:3], "guide": alarm.guide[:900] if alarm else ""})
+            if alarm and alarm.searched != alarm.batch:
+                self._look_back(alarm)
             return alarm
 
     def _guide(self, watcher: Desk, thread: str, sign: str) -> str:
@@ -269,6 +299,115 @@ class District:
             alarm.level = level if alarm.level == CALL else alarm.level
         alarm.shops = self.records.shops_with(alarm.medicine, alarm.batch)
         return alarm
+
+    # Reaching everyone who was given the medicine -------------------------------------------
+
+    def _look_back(self, alarm: Alarm) -> None:
+        """Every hospital searches its own old notes for others who were given this medicine. They
+        were well when they were seen, so no signal was ever sent about them."""
+        alarm.searched = alarm.batch
+        named = alarm.medicine + (f" batch {alarm.batch}" if alarm.batch else "")
+        for hospital in self.hospitals:
+            pack, reader = notes_of(hospital), self.desk("note_reader", hospital)
+            hits = reader.call("memory_search", pack, query=f"Who was given {named}?{self.mark}", limit=20)["results"]
+            remembered = {(hit.get("metadata") or {}).get("case") for hit in hits}
+            # The search finds the closest notes. The register makes sure that none is missed.
+            fresh = [c for c in self.cases.values() if c.hospital == hospital and self._add_family(alarm, c)]
+            if fresh:
+                reader.write_turn(
+                    pack, reader.standing(pack), f"Who else was given {named}?", f"{len(fresh)} more: {', '.join(f'case {c.id} of day {c.day}' for c in fresh)}.",
+                    "They were not ill when they were seen. Their families must hear about it before they are.",
+                    ["Search this hospital's own notes", "Read each note again for this medicine", "Leave out other batches", "List whom to call"],
+                    {"alarm": alarm.id, "cases": [c.id for c in fresh], "found_in_memory": sum(c.id in remembered for c in fresh)})
+        self._send_counts(alarm, list(self.hospitals))
+
+    def _add_family(self, alarm: Alarm, case: Case) -> bool:
+        """List a patient for a call if the note names the medicine and the patient is not ill."""
+        given = case.facts.medicine == alarm.medicine or names(case.note, alarm.medicine)
+        other = case.facts.medicine == alarm.medicine and case.facts.batch and alarm.batch and case.facts.batch != alarm.batch
+        listed = any(f.case == case.id and self.alarms[f.alarm].medicine == alarm.medicine and self.alarms[f.alarm].state != "turned down" for f in self.families.values())
+        if not given or other or listed or case.facts.sign or alarm.state == "turned down" or abs(self.packs.day - case.day) >= WINDOW:
+            return False
+        self.families[alarm.id, case.id] = Family(alarm.id, case.id, case.hospital, self.packs.day)
+        return True
+
+    def called(self, alarm_id: str, case_id: str, said: str, batch: str = "") -> Family:
+        """The hospital called one family. `said` is "well", "ill" or "no answer"."""
+        with self.lock:
+            family, alarm, case, day = self.families[alarm_id, case_id], self.alarms[alarm_id], self.cases[case_id], self.packs.day
+            if alarm.state == "turned down":
+                raise ValueError("The doctor turned this alarm down, so nobody needs a call")
+            if not family.due(day):
+                raise ValueError(f"The second call is on day {family.again}" if family.state == "well" else "This family needs no more calls")
+            if said != "no answer":
+                case.facts.batch = batch or case.facts.batch
+            another = bool(case.facts.batch and alarm.batch and case.facts.batch != alarm.batch)
+            second = family.state == "well"
+            family.called, family.tries = day, family.tries + 1 if said == "no answer" else 0
+            if said == "ill":
+                family.state, did = "ill", "The patient is ill now and is coming in."
+            elif said == "no answer":
+                family.state, did = family.state if second else "no answer", "Nobody answered. Try again."
+            elif another:
+                family.state, family.other_batch, did = "safe", case.facts.batch, f"The bottle is from another batch, {case.facts.batch}."
+            elif second:
+                family.state, did = "safe", "Still well at the second call."
+            else:
+                family.state, family.again, did = "well", day + CALL_AGAIN, f"Well, and has stopped the medicine. Call again on day {day + CALL_AGAIN}."
+            checker, pack = self.desk("medicine_checker", case.hospital), notes_of(case.hospital)
+            checker.write_turn(pack, checker.standing(pack), f"Day {day}: the hospital called the family of case {case.id} about {alarm.medicine}", did,
+                               "Signs can come days after the last dose, so a family that is well is called twice.",
+                               ["Ask them to stop the medicine and keep the bottle", "Ask for the batch number", "Ask about the sign"],
+                               {"alarm": alarm.id, "case": case.id, "said": said, "batch": case.facts.batch, "day": day})
+            self._send_counts(alarm, [case.hospital])
+            return family
+
+    def _send_counts(self, alarm: Alarm, hospitals: list[str]) -> None:
+        """Hospitals tell the district how many families they found and reached. The watcher adds it up."""
+        for hospital in hospitals:
+            ours = Counter(f.state for f in self.families.values() if (f.alarm, f.hospital) == (alarm.id, hospital))
+            found, waiting = sum(ours.values()), ours["to call"] + ours["no answer"]
+            count = Count(alarm.id, hospital, self.packs.day, found, found - waiting, ours["ill"], ours["safe"]).sealed(self.keys[hospital])
+            sharer = self.desk("signal_sharer", hospital)
+            alarm.counts = alarm.counts or sharer.thread(DISTRICT, f"families-{alarm.id}", f"Families to reach about {alarm.medicine}")
+            sharer.write_turn(DISTRICT, alarm.counts, "How many families did you find, and how many did you reach?", count.sentence(),
+                              "Only numbers leave the hospital. Who they are stays there.", ["Count the families", "Seal the count"], count.asdict())
+        watcher = self.desk("watcher")
+        sent = watcher.call("conversation_get", DISTRICT, conversation_id=alarm.counts, include_messages=True, owner="signal_sharer")["messages"]
+        for count in (Count(**m["metadata"]) for m in sent):
+            if count.genuine(self.keys.get(count.hospital)):
+                alarm.reach[count.hospital] = count
+        found, reached, ill, safe = (sum(getattr(c, k) for c in alarm.reach.values()) for k in ("found", "reached", "ill", "safe"))
+        if len(hospitals) > 1:
+            asked = f"Who else was given {alarm.medicine}?"
+            did = f"All {len(hospitals)} hospitals searched their own notes. " + (f"{found} more {'patient was' if found == 1 else 'patients were'} given it, and not ill then." if found else "Nobody else was given it.")
+        else:
+            asked = f"{self.hospitals[hospitals[0]]} sends a new count"
+            did = f"{reached} of {found} families reached, {ill} ill, {safe} safe."
+        watcher.write_turn(DISTRICT, alarm.thread, asked, did, "Whoever was given it must hear about it before they fall ill.",
+                           ["Read every hospital's count", "Check each seal", "Add them up"], {"level": "families", "day": self.packs.day, "found": found, "reached": reached, "ill": ill, "safe": safe})
+
+    def count_bottles(self, alarm_id: str, shop: str, batch: str, shelf: int, back: int) -> Alarm:
+        """A shop counts what is on its shelf and what customers brought back. The rest is still out."""
+        with self.lock:
+            alarm = self.alarms[alarm_id]
+            if alarm.state != "confirmed":
+                raise ValueError("Shops count after the doctor has confirmed the alarm")
+            sent = next((s for s in alarm.shops if (s["shop"], s["batch"]) == (shop, batch)), None)
+            if sent is None:
+                raise KeyError(shop)
+            if shelf + back > sent["packs"]:
+                raise ValueError(f"That is more than the {sent['packs']} bottles that were sent. Please count again.")
+            self.records.count(shop, alarm.medicine, batch, shelf, back, self.packs.day)
+            alarm.shops = self.records.shops_with(alarm.medicine, alarm.batch)
+            out = sum(s["packs"] if s["out"] is None else s["out"] for s in alarm.shops)
+            self.desk("watcher").write_turn(
+                DISTRICT, alarm.thread, f"{shop} counts batch {batch}", f"{shop} was sent {sent['packs']}: {shelf} on the shelf, {back} brought back, {sent['packs'] - shelf - back} still out.",
+                "A bottle at home can still harm somebody.", ["Take the shelf and the returned bottles from what was sent", "Add up all shops"],
+                {"level": "bottles", "day": self.packs.day, "shop": shop, "shelf": shelf, "back": back, "out": out})
+            return alarm
+
+    # The doctor's decision -------------------------------------------------------------------
 
     def decide(self, alarm_id: str, doctor: str, yes: bool, why: str = "") -> Alarm:
         """A doctor confirms or turns down an alarm. Both teach the district."""
@@ -301,13 +440,15 @@ class District:
     def _letter(self, a: Alarm) -> str:
         shops = "\n".join(f"- {s['shop']}, {s['area']}: {s['packs']} bottles from {s['wholesaler']}" for s in a.shops) or "- Not known"
         rows = "\n".join(f"- Day {s.day}, {self.hospitals.get(s.hospital, s.hospital)}: patient {s.age_band}, {SIGNS[s.sign]['name']}" + (f", batch {s.batch}" if s.batch else "") for s in a.cases)
+        found = sum(c.found for c in a.reach.values())
+        others = f"\n{found} more {'patient was' if found == 1 else 'patients were'} given it and {'was' if found == 1 else 'were'} not ill then. The hospitals are calling {'the family' if found == 1 else 'the families'}.\n" if found else ""
         return f"""To the Drugs Control Officer
 
 Subject: Please hold the sale of {a.medicine}{f' batch {a.batch}' if a.batch else ''} until it is tested
 
 {len(a.cases)} patients at {len({s.hospital for s in a.cases})} hospitals had {SIGNS[a.sign]['name']} after taking {a.medicine}:
 {rows}
-
+{others}
 Shops that were sent this medicine:
 {shops}
 

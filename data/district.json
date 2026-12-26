@@ -7,6 +7,13 @@
   "asha": "Asha Children's Clinic",
   "sanj": "Sanjeevani Hospital"
  },
+ "shops": {
+  "neem": "Neem Medical",
+  "drug-house": "Devli Drug House",
+  "station": "Station Chemist",
+  "asha-pharmacy": "Asha Pharmacy",
+  "lake": "Lake Medicos"
+ },
  "notes": [
   {
    "day": 1,
@@ -163,6 +170,24 @@
  ],
  "answers": {
   "8": "Maa bottle le aayi: Zukovin, batch ZK-207"
+ },
+ "counts": {
+  "neem": {
+   "shelf": 17,
+   "back": 0
+  },
+  "drug-house": {
+   "shelf": 9,
+   "back": 2
+  },
+  "station": {
+   "shelf": 20,
+   "back": 0
+  },
+  "asha-pharmacy": {
+   "shelf": 5,
+   "back": 1
+  }
  },
  "deliveries": [
   {

@@ -90,7 +90,7 @@ class Desk:
         # Meko lets only a conversation's own agent open it, so a reader names the owner.
         owner = args.pop("owner", self.agent)
         if tool != "conversation_create" and not args.get("conversation_id"):
-            args["conversation_id"] = self._standing(pack)
+            args["conversation_id"] = self.standing(pack)
         packs = self.packs
         return packs.run(self.agent, pack, tool, lambda: packs.meko.call(tool, datapack_id=packs.id(pack), agent_id=owner, **args))
 
@@ -102,10 +102,11 @@ class Desk:
     def upload(self, pack: str, filename: str, content: bytes) -> str:
         if not self.may(pack, "write"):
             self._refuse(pack, "write", UPLOAD)
-        packs, thread = self.packs, self._standing(pack)
+        packs, thread = self.packs, self.standing(pack)
         return packs.run(self.agent, pack, UPLOAD, lambda: packs.meko.upload(filename, content, packs.id(pack), thread, self.agent))
 
-    def _standing(self, pack: str) -> str:
+    def standing(self, pack: str) -> str:
+        """This agent's own conversation for its everyday work in a datapack."""
         key = (self.agent, self.hospital, pack)
         if key not in self.packs.desks:
             session = "-".join(filter(None, ("desk", self.agent, self.hospital))) + self.packs.session

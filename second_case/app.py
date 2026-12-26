@@ -11,7 +11,7 @@ import secrets
 import threading
 from collections import Counter, OrderedDict
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
@@ -98,8 +98,9 @@ class Desks:
 def state(desk: Desk, viewer: str) -> dict:
     d = desk.district
     signals = [c.signal for c in d.cases.values() if c.signal]
+    shop = DATA["shops"].get(viewer, "")
     cases = []
-    for c in d.cases.values():
+    for c in () if shop else d.cases.values():  # a shop sees no patient, not even a signal
         mine = viewer == c.hospital
         # Another hospital, and the district, see only that a signal exists and what it says.
         if not mine and not c.signal:
@@ -112,12 +113,16 @@ def state(desk: Desk, viewer: str) -> dict:
             "version": c.signal.version if c.signal else 0, "seal": c.signal.seal if c.signal else "", "kept": c.signal.sentence() if c.signal else "",
         })
     # Ordinary visits are counted, not described.
-    visits = [{"hospital": c.hospital, "day": c.day} for c in d.cases.values() if not c.signal]
+    visits = [{"hospital": c.hospital, "day": c.day} for c in d.cases.values() if not c.signal and not shop]
     alarms = [{
         "id": a.id, "sign": SIGNS[a.sign]["name"], "medicine": a.medicine, "batch": a.batch, "level": a.level, "day": a.day, "state": a.state,
-        "cases": [s.case for s in a.cases], "hospitals": len({s.hospital for s in a.cases}), "decidedBy": a.decided_by, "why": a.why,
-        "letter": a.letter if viewer == DOCTOR else "", "guide": a.guide, "shops": a.shops if viewer == DOCTOR else [],
-    } for a in d.alarms.values()]
+        "cases": [] if shop else [s.case for s in a.cases], "hospitals": len({s.hospital for s in a.cases}), "decidedBy": a.decided_by, "why": a.why,
+        "letter": a.letter if viewer == DOCTOR else "", "guide": a.guide, "shops": [s for s in a.shops if viewer == DOCTOR or s["shop"] == shop],
+        # Every hospital's numbers go to the district's doctor. Who the families are, only their own hospital sees.
+        "reach": [{"hospital": h, "found": c.found, "reached": c.reached, "ill": c.ill, "safe": c.safe} for h, c in a.reach.items()] if viewer == DOCTOR else [],
+    } for a in d.alarms.values() if not shop or (a.state == "confirmed" and any(s["shop"] == shop for s in a.shops))]
+    families = [{"alarm": f.alarm, "case": f.case, "state": f.state, "called": f.called, "again": f.again, "tries": f.tries, "otherBatch": f.other_batch, "due": f.due(desk.day)}
+                for f in d.families.values() if f.hospital == viewer and d.alarms[f.alarm].state != "turned down"]
     log, made = d.packs.log, [c for c in d.packs.log if not c.get("refused")]
     by: dict[str, Counter] = {}
     for c in made:
@@ -127,8 +132,8 @@ def state(desk: Desk, viewer: str) -> dict:
     upcoming = DATA["notes"][desk.next]["day"] if desk.next < len(DATA["notes"]) else None
     return {
         "day": desk.day, "lastDay": DATA["last_day"], "nextDay": upcoming, "hospitals": d.hospitals, "viewer": viewer, "cases": cases,
-        "visits": visits, "alarms": alarms, "aloneDay": alone(signals), "patients": len(d.cases),
-        "signs": {k: s["name"] for k, s in SIGNS.items()}, "medicines": MEDICINES,
+        "visits": visits, "alarms": alarms, "families": families, "shops": DATA["shops"], "aloneDay": alone(signals), "patients": len(d.cases),
+        "signs": {k: s["name"] for k, s in SIGNS.items()}, "ask": {s["name"]: s["ask"] for s in SIGNS.values()}, "medicines": MEDICINES,
         "memory": d.meko.name, "records": d.records.kind, "model": d.model.name if d.model else "", "usage": d.usage, "refused": len(d.refusals), "calls": calls,
     }
 
@@ -156,9 +161,26 @@ class Decision(BaseModel):
     why: str = Field(default="", max_length=300)
 
 
+class Call(BaseModel):
+    """What a family said when their hospital called, and the batch they read from the bottle."""
+    said: Literal["well", "ill", "no answer"]
+    batch: str = Field(default="", max_length=14)
+
+
+class Bottles(BaseModel):
+    """What a shop counted of one batch."""
+    batch: str = Field(max_length=14)
+    shelf: int = Field(ge=0, le=9999)
+    back: int = Field(ge=0, le=9999)
+
+
 class Try(BaseModel):
     agent: str
     pack: str
+
+
+def plain(batch: str) -> str:
+    return re.sub(r"[^A-Z0-9]", "", batch.upper())
 
 
 def mine(request: Request) -> Desk:
@@ -189,7 +211,7 @@ def create_app() -> FastAPI:
     desks = app.state.desks = Desks()
 
     def viewer(name: str) -> str:
-        if name != DOCTOR and name not in DATA["hospitals"]:
+        if name != DOCTOR and name not in DATA["hospitals"] and name not in DATA["shops"]:
             raise HTTPException(404, "Unknown viewer")
         return name
 
@@ -229,7 +251,7 @@ def create_app() -> FastAPI:
         return state(desk, viewer(viewer_name))
 
     def at_a_hospital(name: str) -> None:
-        if viewer(name) == DOCTOR:
+        if viewer(name) not in DATA["hospitals"]:
             raise HTTPException(403, "Only a hospital can admit a patient")
 
     @app.post("/api/read")
@@ -249,7 +271,7 @@ def create_app() -> FastAPI:
         if checked:
             if checked["sign"] not in ("", *SIGNS) or checked["medicine"] not in ("", *MEDICINES):
                 raise HTTPException(422, "Choose the sign and the medicine from the lists")
-            checked["batch"] = re.sub(r"[^A-Z0-9]", "", checked["batch"].upper())
+            checked["batch"] = plain(checked["batch"])
         with desk.lock:
             desk.admit(note.hospital, note.note, 1, checked)
             return state(desk, note.hospital)
@@ -288,6 +310,31 @@ def create_app() -> FastAPI:
         except ValueError as error:
             raise HTTPException(409, str(error)) from error
         return state(desk, DOCTOR)
+
+    @app.post("/api/alarms/{alarm_id}/families/{case_id}")
+    def called(desk: MyDesk, alarm_id: str, case_id: str, body: Call, viewer_name: str):
+        """A hospital called the family of one of its own patients."""
+        family = desk.district.families.get((alarm_id, case_id))
+        if family is None or family.hospital != viewer_name:
+            raise HTTPException(403, "Only the patient's own hospital can call this family")
+        try:
+            desk.district.called(alarm_id, case_id, body.said, plain(body.batch))
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from error
+        return state(desk, viewer_name)
+
+    @app.post("/api/alarms/{alarm_id}/bottles")
+    def bottles(desk: MyDesk, alarm_id: str, body: Bottles, viewer_name: str):
+        """A shop counted the bottles it was sent."""
+        if viewer_name not in DATA["shops"]:
+            raise HTTPException(403, "Only a shop can count its bottles")
+        try:
+            desk.district.count_bottles(alarm_id, DATA["shops"][viewer_name], body.batch, body.shelf, body.back)
+        except KeyError as error:
+            raise HTTPException(404, "This shop was not sent that medicine") from error
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from error
+        return state(desk, viewer_name)
 
     @app.get("/api/alarms/{alarm_id}/trail")
     def trail(desk: MyDesk, alarm_id: str):

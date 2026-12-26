@@ -1,19 +1,36 @@
-"""The only thing that leaves a hospital: a small signed signal with no identity in it."""
+"""The only things that leave a hospital: a small signed signal with no identity in it, and signed counts."""
 from __future__ import annotations
 
 import hashlib
 import hmac
 import json
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 
 from .reader import SIGNS
 
-FIELDS = ("case", "version", "hospital", "sign", "age_band", "medicine", "batch", "day")
+
+class Sealed:
+    """Signed with its hospital's key, so nobody else can send one, or change one on the way."""
+
+    def asdict(self) -> dict:
+        return asdict(self)
+
+    def body(self) -> str:
+        return json.dumps({k: v for k, v in asdict(self).items() if k != "seal"}, sort_keys=True)
+
+    def _sign(self, key: bytes) -> str:
+        return hmac.new(key, self.body().encode(), hashlib.sha256).hexdigest()
+
+    def sealed(self, key: bytes):
+        return replace(self, seal=self._sign(key))
+
+    def genuine(self, key: bytes | None) -> bool:
+        return key is not None and hmac.compare_digest(self.seal, self._sign(key))
 
 
 @dataclass(frozen=True)
-class Signal:
+class Signal(Sealed):
     case: str       # a random code that means nothing outside the hospital
     version: int    # rises when the hospital learns more, such as the medicine
     hospital: str
@@ -24,22 +41,26 @@ class Signal:
     day: int
     seal: str = ""
 
-    def body(self) -> str:
-        return json.dumps({f: getattr(self, f) for f in FIELDS}, sort_keys=True)
-
-    def sealed(self, key: bytes) -> "Signal":
-        return Signal(**{f: getattr(self, f) for f in FIELDS}, seal=hmac.new(key, self.body().encode(), hashlib.sha256).hexdigest())
-
-    def genuine(self, key: bytes | None) -> bool:
-        return key is not None and hmac.compare_digest(self.seal, hmac.new(key, self.body().encode(), hashlib.sha256).hexdigest())
-
     def sentence(self) -> str:
         """What goes into the shared memory, in words that can be searched by meaning."""
         medicine = f"after {self.medicine}" + (f" batch {self.batch}" if self.batch else "") if self.medicine else "medicine not known yet"
         return f"Day {self.day}: a patient {self.age_band} with {SIGNS[self.sign]['name']}, {medicine}. Seen at hospital {self.hospital}. Case {self.case}."
 
-    def asdict(self) -> dict:
-        return asdict(self)
+
+@dataclass(frozen=True)
+class Count(Sealed):
+    """What a hospital says about the families it calls after an alarm: numbers, and nothing else."""
+    alarm: str
+    hospital: str
+    day: int
+    found: int      # patients who were given the medicine and were not ill when they were seen
+    reached: int    # families who answered a call
+    ill: int        # of those, patients who are ill now and are on their way
+    safe: int       # of those, still well at the second call, or their bottle is from another batch
+    seal: str = ""
+
+    def sentence(self) -> str:
+        return f"Day {self.day}: hospital {self.hospital} found {self.found}, reached {self.reached}, ill {self.ill}, safe {self.safe}."
 
 
 def without_identity(note: str) -> str:
