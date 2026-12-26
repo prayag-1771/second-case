@@ -15,7 +15,7 @@
     "esbuild": "0.28.2"
   },
   "dependencies": {
-    "@fontsource-variable/public-sans": "6.0.0",
+    "@fontsource-variable/inter": "6.0.0",
     "@fontsource-variable/source-code-pro": "6.0.0",
     "@fontsource/noto-sans-devanagari": "6.0.0",
     "three": "0.188.0"

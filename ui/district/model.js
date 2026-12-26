@@ -239,7 +239,7 @@ function board(text, wide, tall, colour, plus) {
   let size = 78;
   do {
     size -= 3;
-    c.font = `650 ${size}px "Public Sans", sans-serif`;
+    c.font = `650 ${size}px Inter, sans-serif`;
   } while (c.measureText(text).width > canvas.width - left - 26 && size > 20);
   c.textBaseline = "middle";
   c.textAlign = plus ? "left" : "center";

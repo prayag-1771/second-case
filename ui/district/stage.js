@@ -20,8 +20,9 @@ const STUCK = 9;
 
 export class District {
   /** `box` is the holder to fill. With `still`, every change is drawn once, finished. `onSlow` is
-      called when the computer cannot keep up, even with fewer dots. */
-  constructor(box, names, { still = false, onSlow = () => {} } = {}) {
+      called when the computer cannot keep up, even with fewer dots, and `onPick` when a hospital's
+      label is pressed. */
+  constructor(box, names, { still = false, onSlow = () => {}, onPick = () => {} } = {}) {
     Object.assign(this, { box, still, onSlow, time: 0, moving: 40, sharp: 1, stuck: 0, seen: true, turn: 0, pull: 0, jobs: new Set(), signals: new Map(), visits: 0 });
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
     this.renderer.toneMapping = THREE.NeutralToneMapping;
@@ -33,7 +34,7 @@ export class District {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(FOV, 1, 4, 400);
     this.build({ ...names, district: "District Health Office" });
-    this.label(names);
+    this.label(names, onPick);
     box.prepend(this.canvas);
     this.listen();
     const step = (now) => {
@@ -99,11 +100,11 @@ export class District {
     scene.add(beam);
   }
 
-  label(names) {
+  label(names, onPick) {
     this.layer = el("div", { className: "map-labels" });
     const places = Object.fromEntries(Object.entries(names).map(([id, name]) => {
       const info = el("small");
-      const node = el("a", { className: "map-label", href: `/desk/?at=${id}`, title: `Open the desk of ${name}` }, el("b", {}, name.split(",")[0]), info);
+      const node = el("button", { type: "button", className: "map-label", title: `What ${name} kept and sent`, onclick: () => onPick(id) }, el("b", {}, name.split(",")[0]), info);
       return [id, { node, info }];
     }));
     const info = el("small");
@@ -168,6 +169,11 @@ export class District {
       Object.keys(this.rings).forEach((id, i) => this.tell(id, i * 0.12));
     }
     this.stir();
+  }
+
+  /** Mark the label of the hospital that was looked up. */
+  mark(id) {
+    Object.entries(this.labels).forEach(([key, { node }]) => node.classList.toggle("me", key === id));
   }
 
   /** The way from a hospital's roof to the shared memory. */
@@ -309,6 +315,8 @@ export class District {
     const room = this.box.querySelector(".map-room")?.getBoundingClientRect() ?? all;
     const { width, height } = room;
     const narrow = width < 620;
+    const [x0, y0] = [room.left - all.left, room.top - all.top];
+    this.room = { left: Math.max(6, x0 - 12), right: Math.min(all.width - 6, x0 + width + 12), top: y0 - 4, bottom: Math.min(all.height - 6, y0 + height + 26) };
     this.angle = narrow ? { yaw: 42, pitch: 50 } : { yaw: -31, pitch: 38 };
     const [a, b] = [radians(this.angle.yaw), radians(this.angle.pitch)];
     const back = new THREE.Vector3(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b));
@@ -397,20 +405,21 @@ export class District {
   }
 
   /** The shared memory's label stands over it, and each hospital's label lies in front of its gate, so
-      the roofs and the signals stay clear. */
+      the roofs and the signals stay clear. All of them keep to the room between the page's boxes. */
   write(width, height) {
     const v = new THREE.Vector3();
     const high = Math.max(0, this.signals.size - 1) * STEP;
     const taken = [];
+    const { left, top, right, bottom } = this.room;
     for (const [id, label] of Object.entries(this.labels)) {
       const [spot, over] = [this.spots[id], id === "district"];
       v.set(spot.x, over ? this.stack.y + high + 0.4 : 0.1, over ? spot.z : spot.z + PLACES[id].d / 2 + 0.7).project(this.camera);
       const [w, h] = [label.node.offsetWidth, label.node.offsetHeight];
       const [px, py] = [((v.x + 1) / 2) * width, ((1 - v.y) / 2) * height];
-      const x = Math.max(w / 2 + 6, Math.min(width - w / 2 - 6, px));
-      let y = over ? Math.max(5, py - 10 - h) : py;
+      const x = Math.max(left + w / 2, Math.min(right - w / 2, px));
+      let y = over ? Math.max(top, py - 10 - h) : py;
       const hit = taken.find((t) => Math.abs(t.x - x) < (t.w + w) / 2 + 4 && y < t.y + t.h + 4 && y + h > t.y - 4);
-      y = Math.min(height - h - 5, hit ? hit.y + hit.h + 7 : y);
+      y = Math.min(bottom - h, hit ? hit.y + hit.h + 7 : y);
       taken.push({ x, y, w, h });
       label.node.style.transform = `translate(-50%, 0) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     }

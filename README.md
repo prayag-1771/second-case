@@ -154,4 +154,4 @@ A false sign at one hospital does not call a doctor by itself. Run it with `pyth
 
 ## License
 
-MIT for our code. The built page also contains three.js (MIT) and the fonts Public Sans, Source Code Pro and Noto Sans Devanagari (SIL Open Font License, texts in `web/fonts/`).
+MIT for our code. The built page also contains three.js (MIT) and the fonts Inter, Source Code Pro and Noto Sans Devanagari (SIL Open Font License, texts in `web/fonts/`).

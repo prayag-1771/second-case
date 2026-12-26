@@ -3,7 +3,7 @@
 import { api, EMPTY, runsOn, wake } from "./api.js";
 import { AGENTS } from "./agents.js";
 import { trail } from "./compare.js";
-import { $, el, many, product, still } from "./dom.js";
+import { $, el, many, product, still, upper } from "./dom.js";
 import { evidence, lead, title } from "./evidence.js";
 import { Log } from "./log.js";
 import { access, packs, uses } from "./memory.js";
@@ -21,7 +21,7 @@ let viewer = DOCTOR;
 let playing = false;
 let busy = false;
 let rules = null;
-let told = false; // the visitor follows the replay, so its words take the headline's place
+let place = ""; // the hospital looked up on the map, or "" for the whole district
 let map = null; // the live model of the district, once it has loaded
 let changed = null; // the server's answer about the signal that was changed on the way
 
@@ -58,8 +58,7 @@ async function act(work) {
 // The words and the buttons ---------------------------------------------------------------
 
 const button = (text, work, className = "") => el("button", { type: "button", className, onclick: work }, text);
-const next = button("Next patient", () => { stop(); act(admit); });
-const again = button("Start again", () => { stop(); act(restart); }, "plain");
+const begin = button("Play the 24 days", () => start(), "main");
 const confirmIt = button("Confirm and write the letter", () => act(() => decide(true, "")), "main");
 const toDoctor = button("Go to the district doctor", () => act(() => go(DOCTOR)), "main");
 const deskOf = (text) => el("a", { className: "button", href: `/desk/?at=${DOCTOR}&alarm=${openAlarm().id}` }, text);
@@ -72,7 +71,7 @@ function scene() {
   const alarm = openAlarm();
   const question = asking();
   const name = (id) => view.hospitals[id];
-  const controls = view.nextDay === null ? [button("Play it again", () => act(restart).then(start), "main")] : [next, view.day ? again : null];
+  const controls = view.nextDay === null ? [button("Play it again", () => act(restart).then(start), "main")] : [];
   if (question) {
     return { state: "ask", title: `${name(question.hospital)}: which medicine was it?`, text: `The note has a serious sign but no medicine: “${question.note}”`, act: [ask] };
   }
@@ -83,7 +82,7 @@ function scene() {
   }
   const missing = unknown();
   if (missing) {
-    return { state: "first", title: "Serious sign, but no medicine in the note", text: `The medicine checker at ${name(missing.hospital)} has asked the nurse.`, act: [button("Go to that hospital", () => act(() => go(missing.hospital)), "main"), next] };
+    return { state: "first", title: "Serious sign, but no medicine in the note", text: `The medicine checker at ${name(missing.hospital)} has asked the nurse.`, act: [button("Go to that hospital", () => act(() => go(missing.hospital)), "main")] };
   }
   if (alarm && view.nextDay === null) {
     const most = Math.max(...Object.keys(view.hospitals).map((h) => view.cases.filter((c) => c.hospital === h && alarm.cases.includes(c.id)).length));
@@ -99,41 +98,84 @@ function scene() {
   if (alarm) {
     return { state: "quiet", title: "Turned down by the doctor", text: `${alarm.why ? `${alarm.why.replace(/[.\s]+$/, "")}. ` : ""}The watcher now waits for a third hospital before it calls again.`, act: controls };
   }
-  const serious = view.cases.filter((c) => c.serious);
-  if (serious.length > 1) {
-    return { state: "first", title: "Two serious cases, but not the same", text: `Both patients have ${serious.at(-1).sign}, but they took different medicines. The watcher keeps them apart.`, act: controls };
+  const seen = serious();
+  if (seen.length > 1) {
+    return { state: "first", title: "Two serious cases, but not the same", text: `Both patients have ${seen.at(-1).sign}, but they took different medicines. The watcher keeps them apart.`, act: controls };
   }
-  if (serious.length) {
-    return { state: "first", title: "First serious case. No alarm yet", text: `One patient can have many causes. The district keeps only the signal: ${serious[0].sign} after ${product(serious[0])}.`, act: controls };
+  if (seen.length) {
+    return { state: "first", title: "First serious case. No alarm yet", text: `One patient can have many causes. The district keeps only the signal: ${seen[0].sign} after ${product(seen[0])}.`, act: controls };
   }
-  return { state: "quiet", title: view.day ? "Ordinary visits so far" : "24 days at four hospitals", text: view.day ? "The agents read each note, found nothing serious, and sent nothing out." : "Watch what the agents do with each doctor's note. Every patient, hospital and medicine here is invented.", act: controls };
+  return view.day
+    ? { state: "quiet", title: "No serious case yet", text: "The agents read each note, found nothing serious, and sent nothing out.", act: controls }
+    : { state: "quiet", title: "No serious case yet", text: "Four hospitals' agents share one memory, but never a patient's note. When a second similar case appears anywhere, a doctor is called.", act: [begin] };
 }
 
-/** The numbers under the model, and a mark on the line for each day something serious was seen. */
+/** The serious cases, and those among them that an alarm counts. */
+const serious = () => view.cases.filter((c) => c.serious);
+const similar = () => new Set(view.alarms.filter((a) => a.state !== "turned down").flatMap((a) => a.cases));
+
+/** The same box for one hospital: what it kept, what it sent, and whether its patient matches. */
+function hospital(id) {
+  const mine = serious().filter((c) => c.hospital === id);
+  const alike = mine.filter((c) => similar().has(c.id));
+  const last = alike.at(-1) ?? mine.at(-1);
+  const open = mine.find((c) => !c.medicine);
+  return {
+    state: alike.length ? "alarm" : open ? "ask" : last ? "first" : "quiet",
+    title: alike.length ? `${many(alike.length, "patient")} in the alarm` : open ? "Serious sign, but no medicine" : last ? "Serious case, no match yet" : "No serious case",
+    text: last ? "The note stayed here. The district got only the signal below." : "The agents read every note here, found nothing serious, and sent nothing out.",
+    act: [el("a", { className: "button main", href: `/desk/?at=${id}` }, "Open this hospital's desk"), button("Whole district", () => look(""))],
+    facts: [["Notes kept here", view.visits.filter((v) => v.hospital === id).length + mine.length], ["Signals sent", mine.length], ...(last ? [["Serious sign", upper(last.sign)], ["Medicine", last.medicine ? product(last) : "Not known yet"], ["Seen on", `Day ${last.day}`]] : [])],
+  };
+}
+
+/** What stands under the words: the pattern the alarm is about, or what may leave a hospital at all. */
+function pattern() {
+  const alarm = openAlarm();
+  return alarm
+    ? [["Medicine", product(alarm)], ["Serious sign", upper(alarm.sign)], ["Patients", `${alarm.cases.length} at ${many(alarm.hospitals, "hospital")}`], ["Doctor called on", `Day ${alarm.day}`]]
+    : [["Stays in the hospital", "The doctor's note"], ["Goes to the district", "Sign, medicine, batch, age"], ["Decides", "The district doctor"]];
+}
+
+/** Look a hospital up, on the map or in the list. */
+function look(id) {
+  place = id;
+  words();
+}
+
+/** The numbers over the model, and a mark on the line for each day something serious was seen. */
 function readings() {
-  const serious = view.cases.filter((c) => c.serious);
-  const alike = new Set(view.alarms.filter((a) => a.state !== "turned down").flatMap((a) => a.cases));
+  const alike = similar();
   $("day").textContent = view.day;
-  $("kept").textContent = view.visits.length + serious.length;
-  $("sent").textContent = serious.length;
+  $("kept").textContent = view.visits.length + serious().length;
+  $("sent").textContent = serious().length;
   $("alike").textContent = alike.size;
   $("days").replaceChildren(...Array.from({ length: view.lastDay }, (_, i) => {
-    const cases = serious.filter((c) => c.day === i + 1);
+    const cases = serious().filter((c) => c.day === i + 1);
     return el("li", { className: [i < view.day ? "gone" : "", cases.length ? "sign" : "", cases.some((c) => alike.has(c.id)) ? "same" : ""].join(" ") });
   }));
 }
 
 function words() {
-  const now = scene();
+  const story = scene();
+  const now = place ? hospital(place) : story;
   $("replay").dataset.state = now.state;
-  $("replay").classList.toggle("telling", Boolean(view.day) && (told || ["alarm", "ask"].includes(now.state)));
+  $("place").value = place;
+  $("place-name").textContent = view.hospitals[place] ?? "Whole district";
+  map?.mark(place);
+  // The next patient waits until the person has decided or answered.
+  const waits = ["alarm", "ask"].includes(story.state);
+  $("play").disabled = waits;
+  $("next").disabled = waits || view.nextDay === null;
+  $("again").disabled = !view.day;
   $("play").setAttribute("aria-pressed", playing);
-  $("play-words").textContent = playing ? "Pause" : view.day ? "Play on" : "Play the 24 days";
+  $("play-words").textContent = playing ? "Pause" : view.nextDay === null ? "Play again" : view.day ? "Play on" : "Play the 24 days";
   readings();
   if ($("headline").textContent !== now.title) {
     $("headline").textContent = now.title;
   }
   $("subline").textContent = now.text;
+  $("facts").replaceChildren(...(now.facts ?? pattern()).map(([name, value]) => el("div", {}, el("dt", {}, name), el("dd", {}, value))));
   const wanted = now.act.filter(Boolean);
   const box = $("act");
   if (wanted.length !== box.children.length || wanted.some((node, i) => box.children[i] !== node && (box.children[i].textContent !== node.textContent || box.children[i].href !== node.href))) {
@@ -204,8 +246,9 @@ async function show(data) {
   $("setup").replaceChildren(...runsOn(view));
 }
 
-async function go(place) {
-  viewer = place;
+async function go(where) {
+  viewer = where;
+  place = "";
   await show(await api(at("/state")));
   const question = asking();
   if (question) {
@@ -214,7 +257,7 @@ async function go(place) {
   }
 }
 
-const admit = async () => { await show(await api(at("/next"), {})); await visitQuestion(); };
+const admit = async () => { place = ""; await show(await api(at("/next"), {})); await visitQuestion(); };
 const decide = async (yes, reason) => show(await api(at(`/alarms/${openAlarm().id}/decide`), { yes, why: reason }));
 
 /** When an agent asks for a missing medicine, go to that hospital, so the visitor sees the question. */
@@ -240,6 +283,7 @@ async function reply() {
 
 async function restart() {
   viewer = DOCTOR;
+  place = "";
   skipped.clear();
   refused.clear();
   changed = null;
@@ -259,12 +303,13 @@ async function start() {
     return;
   }
   playing = true;
+  place = "";
   words();
   while (playing && view.nextDay !== null && !asking() && openAlarm()?.state !== WAITING) {
-    const before = view.cases.filter((c) => c.serious).length;
+    const before = serious().length;
     await act(admit);
     if (playing) {
-      await pause(view.cases.filter((c) => c.serious).length > before ? 3200 : 900);
+      await pause(serious().length > before ? 3200 : 900);
     }
   }
   playing = false;
@@ -280,7 +325,6 @@ const timeline = new Timeline($("timeline"), { open: (id) => {
 } });
 const log = new Log($("log"), $("log-sum"));
 $("play").addEventListener("click", () => {
-  told = true;
   if (playing) {
     stop();
   } else if (view?.nextDay === null) {
@@ -289,7 +333,10 @@ $("play").addEventListener("click", () => {
     start();
   }
 });
-$("begin").addEventListener("click", () => { told = true; words(); start(); });
+$("next").addEventListener("click", () => { stop(); act(admit); });
+$("again").addEventListener("click", () => { stop(); act(restart); });
+$("place").append(...Object.entries(EMPTY.hospitals).map(([id, name]) => el("option", { value: id }, name)));
+$("place").addEventListener("change", () => view && look($("place").value));
 $("record").addEventListener("click", (event) => event.target === $("record") && $("record").close());
 $("note").replaceChildren(...note());
 $("read").replaceChildren(...reading());
@@ -305,8 +352,8 @@ $("tamper").addEventListener("click", () => act(async () => {
 async function openMap() {
   const without = () => { map?.dispose(); map = null; $("replay").classList.add("flat"); };
   try {
-    const [{ District }] = await Promise.all([import("./district/stage.js"), document.fonts.ready, document.fonts.load('650 40px "Public Sans"')]);
-    map = new District($("map"), EMPTY.hospitals, { still, onSlow: without });
+    const [{ District }] = await Promise.all([import("./district/stage.js"), document.fonts.ready, document.fonts.load("650 40px Inter")]);
+    map = new District($("map"), EMPTY.hospitals, { still, onSlow: without, onPick: (id) => view && look(id) });
     map.show(view || EMPTY);
   } catch {
     without();

@@ -10,12 +10,12 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, "../web");
 const PACKAGES = path.join(HERE, "../node_modules");
 const FONTS = {
-  "public-sans.woff2": "@fontsource-variable/public-sans/files/public-sans-latin-wght-normal.woff2",
+  "inter.woff2": "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
   "source-code-pro.woff2": "@fontsource-variable/source-code-pro/files/source-code-pro-latin-wght-normal.woff2",
   "noto-sans-devanagari.woff2": "@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-400-normal.woff2",
   "noto-sans-devanagari-bold.woff2": "@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-600-normal.woff2",
 };
-const LICENCES = { "public-sans.txt": "@fontsource-variable/public-sans", "source-code-pro.txt": "@fontsource-variable/source-code-pro", "noto-sans-devanagari.txt": "@fontsource/noto-sans-devanagari" };
+const LICENCES = { "inter.txt": "@fontsource-variable/inter", "source-code-pro.txt": "@fontsource-variable/source-code-pro", "noto-sans-devanagari.txt": "@fontsource/noto-sans-devanagari" };
 
 await rm(OUT, { recursive: true, force: true });
 await Promise.all(["fonts", "desk"].map((folder) => mkdir(path.join(OUT, folder), { recursive: true })));

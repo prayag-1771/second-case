@@ -14,49 +14,43 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="A model of a district with four hospitals on day 8. Red lines run from two of them to the shared memory over the district office: the same syrup, the same batch and the same serious sign. The headline says: Second similar case, a doctor is called.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="theme-color" content="#143f33">
+  <meta name="theme-color" content="#d9e6df">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="/fonts/public-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <a class="skip" href="#replay">Skip to the replay</a>
-  <header class="bar">
-    <a class="brand" href="/">Second Case</a>
-    <nav aria-label="On this page"><a href="#privacy">How it works</a><a href="#memory">Shared memory</a><a href="#evidence">Evidence</a></nav>
-    <a class="button main" href="/desk/">Open the desk</a>
-  </header>
   <main>
     <section class="scene" id="replay" data-state="quiet" aria-label="24 days at four hospitals">
-      <div class="map" id="map">
-        <div class="map-room"></div>
-        <p class="map-key"><span><i class="paper"></i>Note, stays in the hospital</span><span><i></i>Signal, goes to the shared memory</span><span><i class="same"></i>Similar cases</span></p>
-        <p class="sample">Invented patients</p>
-      </div>
-      <div class="tell">
-        <div class="opening">
-          <h1>The first case is a mystery. The second should be an alarm.</h1>
-          <p class="lead">Four hospitals' agents share one memory, but never a patient's note. When a second similar case appears anywhere in the district, a doctor is called.</p>
-          <div class="row"><button type="button" class="main" id="begin">Play the 24 days</button><a class="button" href="/desk/">Open the desk</a></div>
+      <div class="map" id="map"><div class="map-room"></div></div>
+      <header class="find box">
+        <h1 class="brand"><a href="/">Second Case</a></h1>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
+        <label class="unseen" for="place">Choose a hospital</label>
+        <select id="place"><option value="">Whole district</option></select>
+      </header>
+      <ul class="chips" aria-label="The numbers so far"><li class="kept">Notes kept, <b id="kept">0</b></li><li class="sent">Signals shared, <b id="sent">0</b></li><li class="same">Similar, <b id="alike">0</b></li></ul>
+      <div class="side box">
+        <div aria-live="polite">
+          <h2 id="place-name">Whole district</h2>
+          <p class="where">Day <span id="day">0</span> of 24. Every patient is invented.</p>
+          <p class="state" id="headline">No serious case yet</p>
+          <p id="subline">Four hospitals' agents share one memory, but never a patient's note. When a second similar case appears anywhere, a doctor is called.</p>
           <p class="soft" id="waking" role="status"></p>
         </div>
-        <div class="words" aria-live="polite">
-          <h2 id="headline">24 days at four hospitals</h2>
-          <p id="subline"></p>
-          <div class="act" id="act"></div>
-        </div>
+        <div class="act" id="act"></div>
+        <dl id="facts"></dl>
       </div>
-      <div class="deck">
-        <div class="readings">
-          <button type="button" class="play" id="play" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path class="go" d="M8 5v14l11-7z"/><path class="halt" d="M7 5h3.5v14H7zM13.500 5H17v14h-3.500z"/></svg><span class="unseen" id="play-words">Play the 24 days</span></button>
-          <p><b id="day">0</b> <span>Day, of 24</span></p>
-          <p><b id="kept">0</b> <span>Notes kept in hospitals</span></p>
-          <p><b id="sent">0</b> <span>Signals shared</span></p>
-          <p class="most"><b id="alike">0</b> <span>Similar cases found</span></p>
-        </div>
+      <div class="deck box">
+        <button type="button" class="play" id="play" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path class="go" d="M8 5v14l11-7z"/><path class="halt" d="M7 5h3.5v14H7zM13.500 5H17v14h-3.500z"/></svg><span id="play-words">Play the 24 days</span></button>
+        <button type="button" id="next">Next patient</button>
+        <button type="button" id="again">Start again</button>
         <ol class="days" id="days" aria-hidden="true"></ol>
       </div>
+      <p class="map-key"><span><i class="paper"></i>note, stays in the hospital</span> <span><i></i>signal, goes to the shared memory</span> <span><i class="same"></i>similar cases</span></p>
+      <nav class="more box" aria-label="On this page"><a href="#privacy">How it works</a><a href="#evidence">Evidence</a><a href="/desk/">Open the desk</a></nav>
     </section>
 
     <section class="records" id="records" aria-labelledby="records-title">
