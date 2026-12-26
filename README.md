@@ -8,7 +8,7 @@ In September 2025, a contaminated cough syrup gave children in Chhindwara, India
 
 Second Case gives each hospital a team of agents that share one governed memory. Patient notes stay inside the hospital. Only an anonymous signal goes out: the sign, the medicine, the batch and the day. When a second similar case appears at another hospital, a doctor is called.
 
-![Day 8 of the replay: a model of the district, where red lines join two hospitals through the shared memory, next to the live list of calls the agents made to Meko](docs/replay.webp)
+![Day 8 of the replay: a model of the district, where red lines join two hospitals through the shared memory, and a box that says a doctor is called and why](docs/replay.webp)
 
 In the replay, a doctor is called on day 8, at the second sick child. Each hospital alone notices nothing in 24 days.
 
@@ -75,6 +75,8 @@ How the watcher uses the shared memory, measured on a real Meko server holding 3
 | Time per search | about 0.17 seconds |
 
 A whole run of the 24 days on a real Meko server took 101 calls and 11 seconds, typically 55 ms a call. One attempt to open a closed datapack was refused. Asked again at the end, Meko still held every step behind the alarm and the letter. Every call is in [data/real_run.json](data/real_run.json), the front page shows them under "On real Meko", and `python eval/real_run.py` repeats it.
+
+![The calls of the run on a real Meko server: the day, the agent, the operation, the datapack and the time each one took](docs/real-run.webp)
 
 [docs/how-it-uses-meko.md](docs/how-it-uses-meko.md) follows one alarm through every step.
 
