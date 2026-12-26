@@ -6,7 +6,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from second_case.access import DISTRICT, Desk, NotAllowed, Packs, notes_of
+from second_case.access import DISTRICT, RULES, WRITES, Desk, NotAllowed, Packs, notes_of
 from second_case.district import District, alone, judge
 from second_case.meko import LocalMeko, MekoCloud, MekoError
 from second_case.reader import Model, by_rules, find_medicine, read_note
@@ -319,3 +319,16 @@ def test_the_page_can_show_the_log_the_seal_and_a_refusal():
     assert web.post("/api/access/try", json={"agent": "watcher", "pack": "hospital-civil"}).json()["refused"]
     after = web.get("/api/state").json()["calls"]
     assert (after["refused"], after["total"]) == (1, calls["total"]) and after["last"][0]["refused"] and after["last"][0]["tool"] == "memory_search"
+
+
+def test_the_recorded_run_keeps_to_the_rules_and_tells_no_patient():
+    """data/real_run.json, made on a real server by eval/real_run.py."""
+    text = (Path(__file__).parents[1] / "data/real_run.json").read_text(encoding="utf-8")
+    run = json.loads(text)
+    made = [line for line in run["log"] if line[4] >= 0]
+    assert (len(made), len(run["log"]) - len(made)) == (run["calls"], run["refused"])
+    assert run["patients"] == len(DATA["notes"])
+    for _, agent, tool, pack, ms in run["log"]:
+        use = "write" if any(w in tool for w in WRITES) else "read"
+        assert (use in RULES[agent].get(DISTRICT if pack == DISTRICT else "own", ())) == (ms >= 0)
+    assert not any(n["note"][:12] in text for n in DATA["notes"])

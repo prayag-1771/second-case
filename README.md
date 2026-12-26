@@ -73,6 +73,8 @@ How the watcher uses the shared memory, measured on a real Meko server holding 3
 | Text the watcher has to read per question | about 292 tokens instead of 8,635 |
 | Time per search | about 0.17 seconds |
 
+A whole run of the 24 days on a real Meko server took 101 calls and 11 seconds, typically 55 ms a call. One attempt to open a closed datapack was refused. Asked again at the end, Meko still held every step behind the alarm and the letter. Every call is in [data/real_run.json](data/real_run.json), and `python eval/real_run.py` repeats it.
+
 [docs/how-it-uses-meko.md](docs/how-it-uses-meko.md) follows one alarm through every step.
 
 ## Run it
@@ -101,7 +103,7 @@ The public copy keeps its pages on Vercel (`ui/vercel.json`) and its server on R
 python -m pytest tests
 ```
 
-22 tests. One plays the whole story on a real Meko server, and is skipped if none is set.
+23 tests. One plays the whole story on a real Meko server, and is skipped if none is set.
 
 **To change the page.** Its source is in `ui/` and the built page is in `web/`, so you need Node 22 only for this: `npm install`, then `npm run build`. The district is drawn with three.js. If the browser cannot draw it, the timeline takes its place, and with reduced motion switched on nothing moves.
 
