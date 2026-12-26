@@ -38,9 +38,11 @@ main > .scene { position: relative; height: 100svh; min-height: 600px; max-heigh
 
 /* ---- the same days as a record ---- */
 .records .timeline { border-radius: var(--round); box-shadow: var(--lift); overflow: clip; }
-.log { display: grid; grid-template-rows: auto 260px; margin-top: 20px; border-radius: var(--round); background: var(--panel); box-shadow: var(--lift); overflow: clip; }
+.log { display: grid; grid-template-rows: auto 260px auto; margin-top: 20px; border-radius: var(--round); background: var(--panel); box-shadow: var(--lift); overflow: clip; }
 .log-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 14px; padding: 9px 18px 5px; } .log-head h3 { font-size: 15px; } .log-head p { font-size: 14px; color: var(--soft); } .log-head b { color: var(--ink); font-weight: 650; }
-.log-body { position: relative; overflow: hidden; } .log-body table { position: absolute; inset: 0 0 auto; }
+.which { display: flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--wash); margin-right: auto; } .which button { min-height: 38px; padding: 0 13px; border: 0; border-radius: 7px; background: none; font-size: 14px; color: var(--soft); } .which button[aria-pressed="true"] { background: var(--panel); color: var(--key); font-weight: 650; box-shadow: 0 1px 3px #10362a30; }
+.log-held { padding: 10px 18px 12px; border-top: 1px solid var(--line); font-size: 14px; color: var(--soft); } .log-held code { font-size: 13px; }
+.log-body { position: relative; overflow: hidden auto; } .log thead th { position: sticky; top: 0; background: var(--panel); z-index: 1; } .log-body table { position: absolute; inset: 0 0 auto; }
 .log :is(th, td) { padding: 0 10px 0 0; height: 28px; line-height: 27px; font-size: 13.5px; white-space: nowrap; vertical-align: middle; } .log th { border-top: 1px solid var(--line); border-bottom-color: var(--line); } .log tbody tr + tr > * { border-top-color: #dfe9e3 !important; } .log :is(th, td):first-child { padding-left: 18px; width: 46px; } .log :is(th, td):last-child { padding-right: 18px; } .log code { font-size: 12px; color: #2c4a3f; } .log .no { color: var(--alarm-ink); }
 .log .none { text-align: left !important; white-space: normal; } .log .refused :is(td, code) { color: var(--alarm-ink); }
 .who-icon { display: inline-block; vertical-align: -4px; width: 17px; height: 17px; margin-right: 8px; fill: none; stroke: var(--mint); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .refused .who-icon { stroke: var(--alarm-ink); }
@@ -102,7 +104,7 @@ dialog { width: min(620px, calc(100vw - 28px)); padding: 0 24px 24px; border: 1p
 @media (max-width: 860px) { .use, .leaves { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 720px) {
   main > section { padding-top: 52px; } #privacy, #memory { margin-top: 48px; padding-block: 44px 48px; } .panel { padding: 16px; } .head { margin-bottom: 16px; } .use > div { padding-right: 0; }
-  .log-head { padding-inline: 14px; } .log :is(th, td):first-child { padding-left: 14px; width: 40px; } .log :is(th, td):nth-child(n + 4) { display: none; }
+  .log-head { padding-inline: 14px; } .which { width: 100%; } .which button { flex: 1; padding: 0 6px; } .log-held { padding-inline: 14px; } .log :is(th, td):first-child { padding-left: 14px; width: 40px; } .log :is(th, td):nth-child(n + 4) { display: none; }
   .apart { grid-template-columns: repeat(2, minmax(0, 1fr)); } .note { padding-inline: 14px; font-size: 17px; } summary { flex-wrap: wrap; padding-inline: 16px; } summary b { flex: 1 1 200px; } .when { width: 100%; } .step-body { padding: 0 16px 18px; } .uses td:first-child { white-space: normal; } .access small, .access .who-icon { display: none; } .access { font-size: 15px; } .access :is(th, td) { padding-right: 8px; } .access tbody th { padding-left: 0; } .access th:first-child { width: 26%; } .shut { padding-inline: 4px; font-size: 14.5px; } .measured table { font-size: 15px; } .measured :is(th, td) { padding-right: 10px; }
   .signal dl div, dialog dl div { grid-template-columns: 100px minmax(0, 1fr); }
 }

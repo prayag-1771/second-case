@@ -58,8 +58,11 @@
       <div class="head"><h2 id="records-title">Every patient, day by day</h2><p>The same 24 days as a record: what each hospital saw, what left it, and each call the agents made.</p></div>
       <div class="timeline" id="timeline" role="group" aria-label="Timeline of the four hospitals"></div>
       <section class="log" aria-labelledby="log-title">
-        <div class="log-head"><h3 id="log-title">Calls to the shared memory</h3><p id="log-sum"></p></div>
-        <div class="log-body"><table id="log"></table></div>
+        <div class="log-head"><h3 id="log-title">Calls to the shared memory</h3>
+          <div class="which" role="group" aria-label="Which calls"><button type="button" data-calls="now">This replay</button><button type="button" data-calls="real">On real Meko</button></div>
+          <p id="log-sum"></p></div>
+        <div class="log-body" tabindex="0" role="region" aria-labelledby="log-title"><table id="log"></table></div>
+        <p class="log-held" id="log-held"></p>
       </section>
     </section>
 

@@ -19,10 +19,11 @@ In the replay, a doctor is called on day 8, at the second sick child. Each hospi
 **The replay** (`/`) plays 24 days in a small invented district, so you can watch the agents work. It shows:
 
 - A live 3D model of the district. Notes stay in their hospital, signals travel to the shared memory, and matching cases turn red.
-- Every call the agents make to the shared memory, with the agent, the datapack and, on a real server, the time it took.
+- Every call the agents make to the shared memory, with the agent and the datapack. Beside it stands the same list from a whole run on a real Meko server, with the time each call took.
 - A timeline that compares hospitals that share signals with each hospital alone.
 - The reasons behind each alarm, as the auditor reads them back from the shared memory.
-- Two things to try: open a datapack that is closed to an agent, and change a signal on its way. The server refuses the first, and the broken seal gives the second away.
+- **Write a patient yourself.** Pick a hospital, write any note in English, Hindi or both, and check what the agents read. Then write a similar patient at another hospital, and see whether a doctor is called.
+- Two more things to try: open a datapack that is closed to an agent, and change a signal on its way. The server refuses the first, and the broken seal gives the second away.
 
 **The desk** (`/desk/`) is the page for daily work. You choose where you sit.
 
@@ -73,6 +74,8 @@ How the watcher uses the shared memory, measured on a real Meko server holding 3
 | Text the watcher has to read per question | about 292 tokens instead of 8,635 |
 | Time per search | about 0.17 seconds |
 
+A whole run of the 24 days on a real Meko server took 101 calls and 11 seconds, typically 55 ms a call. One attempt to open a closed datapack was refused. Asked again at the end, Meko still held every step behind the alarm and the letter. Every call is in [data/real_run.json](data/real_run.json), the front page shows them under "On real Meko", and `python eval/real_run.py` repeats it.
+
 [docs/how-it-uses-meko.md](docs/how-it-uses-meko.md) follows one alarm through every step.
 
 ## Run it
@@ -101,7 +104,7 @@ The public copy keeps its pages on Vercel (`ui/vercel.json`) and its server on R
 python -m pytest tests
 ```
 
-22 tests. One plays the whole story on a real Meko server, and is skipped if none is set.
+23 tests. One plays the whole story on a real Meko server, and is skipped if none is set.
 
 **To change the page.** Its source is in `ui/` and the built page is in `web/`, so you need Node 22 only for this: `npm install`, then `npm run build`. The district is drawn with three.js. If the browser cannot draw it, the timeline takes its place, and with reduced motion switched on nothing moves.
 

@@ -87,7 +87,9 @@ On a real Meko server with 300 signals and 20 questions:
 | Text the watcher reads per question | about 292 tokens, instead of 8,635 for all signals |
 | Time per search | about 0.17 seconds |
 
-`python eval/search_quality.py` repeats it. The whole story on a real server is `tests/test_real_meko.py`.
+`python eval/search_quality.py` repeats it.
+
+The 24 days on a real server, with one alarm confirmed on the way: 101 calls in 11 seconds, typically 55 ms a call, and one refused. `python eval/real_run.py` repeats it and writes [data/real_run.json](../data/real_run.json), which the front page shows. `tests/test_real_meko.py` checks the same story step by step.
 
 ## What is not tested yet
 

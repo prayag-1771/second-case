@@ -386,7 +386,7 @@ const timeline = new Timeline($("timeline"), { open: (id) => {
   $("record").replaceChildren(...record(view.cases.find((c) => c.id === id)));
   $("record").showModal();
 } });
-const log = new Log($("log"), $("log-sum"));
+const log = new Log($("log"), $("log-sum"), $("log-held"), [...document.querySelectorAll("[data-calls]")]);
 $("play").addEventListener("click", () => {
   if (playing) {
     stop();
