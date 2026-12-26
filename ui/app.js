@@ -22,6 +22,9 @@ let playing = false;
 let busy = false;
 let rules = null;
 let place = ""; // the hospital looked up on the map, or "" for the whole district
+let writing = false; // the visitor writes a patient at that hospital
+let read = null; // what the agents read in that note, until it is saved
+let news = null; // what came of it, said once
 let map = null; // the live model of the district, once it has loaded
 let changed = null; // the server's answer about the signal that was changed on the way
 
@@ -65,6 +68,62 @@ const deskOf = (text) => el("a", { className: "button", href: `/desk/?at=${DOCTO
 const answer = el("input", { id: "answer", required: true, autocomplete: "off" });
 const ask = el("form", { className: "ask", onsubmit: (e) => { e.preventDefault(); act(reply); } }, el("label", { htmlFor: "answer" }, "What the nurse reads on the bottle"),
   el("div", { className: "row" }, answer, el("button", { className: "main" }, "Tell the agents"), button("Go on without it", () => { const { id } = asking(); act(async () => { skipped.add(id); await go(DOCTOR); }).then(start); }, "plain")));
+
+// A patient the visitor writes on the map. The first notes tell of the same case in other words:
+// English, Hindi in Roman letters, Hindi, and a misspelt medicine. The agents have to see that.
+const NOTES = {
+  civil: "4y F, no urine since last night, face swollen. Took Zukovin syrup, batch ZK 207",
+  devli: "3 saal ka baccha, kal raat se peshab band hai. Zukovin syrup di thi, batch ZK-207",
+  asha: "4 साल का बच्चा, कल से पेशाब नहीं हुआ। ज़ुकोविन सिरप दिया था, बैच ZK207",
+  sanj: "Boy 6y, anuria, creat 3.1. Had zukovinn syrup from a local shop, batch ZK 207",
+};
+const paper = el("textarea", { id: "paper", rows: 4, maxLength: 2000, minLength: 3, required: true, oninput: () => forget() });
+const seen = el("dl", { className: "seen", hidden: true });
+const hand = el("button", { className: "main" }, "Let the agents read it");
+const write = el("form", { className: "write", onsubmit: (e) => { e.preventDefault(); act(read ? save : readIt); } }, el("label", { htmlFor: "paper" }, "Doctor's note, in English, Hindi or both"), paper, seen,
+  el("div", { className: "row" }, hand, button("Cancel", () => { writing = false; words(); })));
+
+/** Open an empty form at one hospital, or at the next one that has not had this patient yet. */
+function writeAt(id) {
+  stop();
+  Object.assign(paper, { value: NOTES[id] });
+  forget();
+  [place, writing, news] = [id, true, null];
+  words();
+}
+
+/** The note was changed, so what the agents read in it no longer counts. */
+function forget() {
+  read = null;
+  seen.hidden = true;
+  hand.textContent = "Let the agents read it";
+}
+
+async function readIt() {
+  read = await api("/read", { hospital: place, note: paper.value });
+  const sign = view.signs[read.sign];
+  const fields = sign ? [["Serious sign", upper(sign)], ["Medicine", read.medicine || "Not named"], ["Batch", read.batch || "Not named"], ["Age", read.age === null ? "Not named" : read.age]] : [["Serious sign", "None, so nothing is sent"]];
+  seen.replaceChildren(...fields.map(([name, value]) => el("div", {}, el("dt", {}, name), el("dd", {}, value))));
+  seen.hidden = false;
+  hand.textContent = sign ? "Right. Save it and send the signal" : "Right. Save it here";
+}
+
+/** Keep the note at its hospital. If it matches another patient, the map shows the alarm. */
+async function save() {
+  const known = new Set(serious().map((c) => c.id));
+  const { sign, medicine, batch, age } = read;
+  await api("/notes", { hospital: place, note: paper.value, checked: { sign, medicine, batch, age } });
+  viewer = DOCTOR;
+  writing = false;
+  const data = await api(at("/state"));
+  const mine = data.cases.find((c) => c.serious && !known.has(c.id));
+  const alarm = mine && data.alarms.find((a) => a.cases.includes(mine.id));
+  news = !mine ? { text: "Saved. Nothing serious, so nothing left this hospital.", again: false } : { text: "Saved. The note stays here, and the signal went to the district. There is no similar case yet.", again: true };
+  if (alarm || (mine && !mine.medicine)) {
+    [place, news] = ["", null];
+  }
+  await show(data);
+}
 
 /** What this moment of the replay means, in words, and what can be done now. */
 function scene() {
@@ -120,11 +179,16 @@ function hospital(id) {
   const alike = mine.filter((c) => similar().has(c.id));
   const last = alike.at(-1) ?? mine.at(-1);
   const open = mine.find((c) => !c.medicine);
+  if (writing) {
+    return { state: "quiet", title: "A new patient", text: "Write any note, or keep this one. The agents show what they read before anything is saved.", act: [write], facts: [] };
+  }
+  const other = Object.keys(view.hospitals).find((h) => h !== id && !serious().some((c) => c.hospital === h));
+  const more = news?.again && other ? button(`Write a similar patient at ${view.hospitals[other].split(",")[0]}`, () => writeAt(other), "main") : button("Write a patient here", () => writeAt(id), "main");
   return {
     state: alike.length ? "alarm" : open ? "ask" : last ? "first" : "quiet",
     title: alike.length ? `${many(alike.length, "patient")} in the alarm` : open ? "Serious sign, but no medicine" : last ? "Serious case, no match yet" : "No serious case",
-    text: last ? "The note stayed here. The district got only the signal below." : "The agents read every note here, found nothing serious, and sent nothing out.",
-    act: [el("a", { className: "button main", href: `/desk/?at=${id}` }, "Open this hospital's desk"), button("Whole district", () => look(""))],
+    text: news ? news.text : last ? "The note stayed here. The district got only the signal below." : "The agents read every note here, found nothing serious, and sent nothing out.",
+    act: [more, el("a", { className: "button", href: `/desk/?at=${id}` }, "Open this hospital's desk"), button("Whole district", () => look(""))],
     facts: [["Notes kept here", view.visits.filter((v) => v.hospital === id).length + mine.length], ["Signals sent", mine.length], ...(last ? [["Serious sign", upper(last.sign)], ["Medicine", last.medicine ? product(last) : "Not known yet"], ["Seen on", `Day ${last.day}`]] : [])],
   };
 }
@@ -139,7 +203,7 @@ function pattern() {
 
 /** Look a hospital up, on the map or in the list. */
 function look(id) {
-  place = id;
+  [place, writing, news] = [id, false, null];
   words();
 }
 
@@ -248,7 +312,7 @@ async function show(data) {
 
 async function go(where) {
   viewer = where;
-  place = "";
+  look("");
   await show(await api(at("/state")));
   const question = asking();
   if (question) {
@@ -257,7 +321,7 @@ async function go(where) {
   }
 }
 
-const admit = async () => { place = ""; await show(await api(at("/next"), {})); await visitQuestion(); };
+const admit = async () => { look(""); await show(await api(at("/next"), {})); await visitQuestion(); };
 const decide = async (yes, reason) => show(await api(at(`/alarms/${openAlarm().id}/decide`), { yes, why: reason }));
 
 /** When an agent asks for a missing medicine, go to that hospital, so the visitor sees the question. */
@@ -283,7 +347,7 @@ async function reply() {
 
 async function restart() {
   viewer = DOCTOR;
-  place = "";
+  look("");
   skipped.clear();
   refused.clear();
   changed = null;
@@ -303,8 +367,7 @@ async function start() {
     return;
   }
   playing = true;
-  place = "";
-  words();
+  look("");
   while (playing && view.nextDay !== null && !asking() && openAlarm()?.state !== WAITING) {
     const before = serious().length;
     await act(admit);
@@ -335,6 +398,12 @@ $("play").addEventListener("click", () => {
 });
 $("next").addEventListener("click", () => { stop(); act(admit); });
 $("again").addEventListener("click", () => { stop(); act(restart); });
+document.querySelectorAll("[data-write]").forEach((b) => b.addEventListener("click", () => {
+  if (view) {
+    writeAt(place || Object.keys(NOTES).find((h) => !serious().some((c) => c.hospital === h)) || "civil");
+    $("place-name").scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
+  }
+}));
 $("place").append(...Object.entries(EMPTY.hospitals).map(([id, name]) => el("option", { value: id }, name)));
 $("place").addEventListener("change", () => view && look($("place").value));
 $("record").addEventListener("click", (event) => event.target === $("record") && $("record").close());
