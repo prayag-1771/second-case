@@ -3,10 +3,10 @@
 import * as THREE from "three";
 import { el } from "../dom.js";
 import { EDGE, PLACES } from "./land.js";
-import { DEEP, buildings, land, shade, studio, traffic, villages, woods } from "./model.js";
+import { DEEP, buildings, land, shade, morningSky, traffic, villages, woods } from "./model.js";
 
 const FOV = 23;
-const COLOURS = { sent: 0xa9e4cb, unknown: 0xf0bd5e, matched: 0xff5440, letter: 0xffe2ae };
+const COLOURS = { sent: 0x138a62, unknown: 0xd08a14, matched: 0xd8321f, letter: 0xfff3cf };
 const GONE = "turned down";
 const STEP = 0.62; // between two plates of the shared memory
 const radians = THREE.MathUtils.degToRad;
@@ -46,10 +46,10 @@ export class District {
 
   build(names) {
     const { scene } = this;
-    scene.environment = studio(this.renderer);
-    scene.environmentIntensity = 0.8;
-    scene.add(new THREE.HemisphereLight(0xf2efe6, 0x16150f, 0.6));
-    const sun = new THREE.DirectionalLight(0xfff1dc, 2.7);
+    scene.environment = morningSky(this.renderer);
+    scene.environmentIntensity = 0.55;
+    scene.add(new THREE.HemisphereLight(0xe2f2ee, 0xa9a88c, 0.9));
+    const sun = new THREE.DirectionalLight(0xfff0d8, 2.5);
     sun.position.set(-26, 32, 24);
     sun.castShadow = true;
     sun.shadow.mapSize.set(3072, 2048);
@@ -91,9 +91,9 @@ export class District {
     this.plate = new THREE.BoxGeometry(4.2, 0.2, 2.5);
     this.rim = new THREE.EdgesGeometry(this.plate);
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 1.5, 2.1, 4, 1, true).rotateY(Math.PI / 4).scale(1, 1, 0.62), new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: "varying float vUp; void main() { vUp = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: "varying float vUp; void main() { gl_FragColor = vec4(0.45, 0.85, 0.68, 0.22 * (1.0 - vUp) + 0.03); }",
+      fragmentShader: "varying float vUp; void main() { gl_FragColor = vec4(0.10, 0.52, 0.38, 0.26 * (1.0 - vUp) + 0.05); }",
     }));
     beam.position.set(x, top + 1.1, z);
     scene.add(beam);
@@ -187,7 +187,7 @@ export class District {
           if (vUv.x > uHead) discard;
           float light = exp(-pow((vUv.x - uHead) * 14.0, 2.0)) * step(uHead, 0.999);
           float run = pow(0.5 + 0.5 * sin((vUv.x * 5.0 - uTime * 0.7) * 6.2832), 6.0) * uRun;
-          gl_FragColor = vec4(mix(uColour, vec3(1.0), light * 0.8 + run * 0.35), (0.5 + 0.4 * uRun + light * 0.5) * uFade);
+          gl_FragColor = vec4(mix(uColour, vec3(1.0), light * 0.6 + run * 0.3), (0.72 + 0.28 * uRun + light * 0.28) * uFade);
           #include <colorspace_fragment>
         }`,
     });
@@ -201,7 +201,7 @@ export class District {
     const group = new THREE.Group();
     const thread = this.line(this.way(c.hospital, [...this.signals.values()].filter((s) => s.hospital === c.hospital).length * 0.9), 0.11);
     const plate = new THREE.Group();
-    const face = new THREE.Mesh(this.plate, new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.86, roughness: 0.3, emissiveIntensity: 0.55 }));
+    const face = new THREE.Mesh(this.plate, new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.86, roughness: 0.3, emissiveIntensity: 0.35 }));
     plate.add(face, new THREE.LineSegments(this.rim, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 })));
     plate.position.set(this.stack.x, this.stack.y, this.stack.z);
     group.add(thread, plate);

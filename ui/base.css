@@ -1,20 +1,22 @@
-/* Shared by the replay and the desk: letters, colours, buttons, fields and tables. The pages are a
-   neutral, warm dark, so that colour can mean something: red is an alarm, amber is a question to a
-   person, and mint is a signal or something you can press. What a person wrote or will sign lies on
-   light paper. */
+/* Shared by the replay and the desk: letters, colours, buttons, fields and tables. The pages are
+   in daylight: a soft green-grey, with a deep green for the bars. Strong colour means something: red
+   is an alarm, amber is a question to a person, and green is a signal or something you can press.
+   What a person wrote or will sign lies on paper. */
 @font-face { font-family: "Public Sans"; src: url("/fonts/public-sans.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: "Source Code Pro"; src: url("/fonts/source-code-pro.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
 @font-face { font-family: "Hindi"; src: url("/fonts/noto-sans-devanagari.woff2") format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0900-097F, U+200C-200D, U+25CC; }
 @font-face { font-family: "Hindi"; src: url("/fonts/noto-sans-devanagari-bold.woff2") format("woff2"); font-weight: 600; font-display: swap; unicode-range: U+0900-097F, U+200C-200D, U+25CC; }
 
 :root {
-  color-scheme: dark;
-  --night: #100f0d; --page: #161512; --panel: #1d1c18; --raised: #272520; --wash: #322f29; --line: #2e2b25; --edge: #5a554a; --ink: #f2f0ea; --soft: #aea99b;
-  --key: #9fdfc1; --key-over: #c2efda; --key-ink: #0d2119; --mint: #86d3ae; --ok: #7fcda5; --alarm: #c93a2a; --alarm-deep: #9a2a1d; --alarm-ink: #ffad9f; --alarm-wash: #34201b; --ask: #e8b95f; --ask-wash: #302819;
+  color-scheme: light;
+  --night: #dae8e0; --page: #e9f1ec; --panel: #fafcfa; --raised: #ffffff; --wash: #dcebe2; --line: #c6d7cd; --edge: #7a9688; --ink: #14332a; --soft: #466156;
+  --key: #17694f; --key-over: #0f5340; --key-ink: #ffffff; --mint: #1f7d5e; --ok: #1f7d5e; --sent: #35a27a; --match: #d9432f; --alarm: #c5392b; --alarm-deep: #9a2a1d; --alarm-ink: #a92b1d; --alarm-wash: #fbe5e0; --ask: #966008; --ask-wash: #fbf0d8;
   --round: 14px; --lift: none;
   --text: "Public Sans", "Hindi", "Nirmala UI", system-ui, sans-serif; --data: "Source Code Pro", ui-monospace, Consolas, monospace;
   --side: max(20px, calc((100vw - 1400px) / 2), env(safe-area-inset-left, 0px));
 }
+/* The deeper green of the bar, the numbers and the foot of the page. */
+body > .bar, .deck, body > footer { --night: #10362b; --page: #143f33; --panel: #1b4c3e; --raised: #205646; --wash: #2f6351; --line: #2d5c4c; --edge: #6b9785; --ink: #f3faf6; --soft: #b9d3c7; --key: #a5e2c6; --key-over: #c7f0dd; --key-ink: #0c2b21; --sent: #8fdcb8; --match: #ff8a76; color: var(--ink); }
 * { box-sizing: border-box; min-width: 0; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 var(--text); overflow-x: clip; }
@@ -30,12 +32,12 @@ code, .data { font-family: var(--data); font-size: .92em; }
 .skip { position: absolute; left: 12px; top: -60px; z-index: 9; background: var(--raised); padding: 12px 16px; } .skip:focus { top: 12px; }
 .busy { cursor: progress; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--round); box-shadow: var(--lift); }
-/* light paper: a doctor's note, a letter */
-.sheet { color-scheme: light; --ink: #1b1a17; --soft: #57534a; --line: #d8d3c6; --edge: #857f71; --mint: #1f6a50; --ok: #1f6a50; background: #f2f0ea; color: var(--ink); border-radius: 4px; box-shadow: 0 1px 0 #fff inset, 0 12px 26px -16px rgba(0, 0, 0, .8); }
+/* paper: a doctor's note, a letter */
+.sheet { --ink: #1f2623; --soft: #55605a; --line: #ddd8c8; --edge: #857f71; background: #fffdf4; border: 1px solid var(--line); color: var(--ink); border-radius: 4px; box-shadow: 0 10px 22px -18px rgba(20, 51, 42, .6); }
 .soft { color: var(--soft); }
 
 /* the bar at the top of both pages */
-.bar { display: flex; align-items: center; gap: 6px 26px; min-height: 64px; background: rgba(16, 15, 13, .94); border-bottom: 1px solid var(--line); }
+.bar { display: flex; align-items: center; gap: 6px 26px; min-height: 64px; background: var(--page); }
 .brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 18px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; text-decoration: none; }
 .brand::before { content: ""; width: 24px; height: 24px; background: url("/favicon.svg") center / contain no-repeat; }
 
@@ -44,9 +46,9 @@ button, .button { display: inline-flex; align-items: center; justify-content: ce
 button:hover:not(:disabled), .button:hover { background: var(--wash); border-color: var(--ink); } button:disabled { opacity: .5; cursor: default; }
 button.main, .button.main { background: var(--key); border-color: var(--key); color: var(--key-ink); } button.main:hover:not(:disabled), .button.main:hover { background: var(--key-over); border-color: var(--key-over); }
 button.plain { border-color: transparent; background: none; padding-inline: 8px; font-weight: 550; text-decoration: underline; text-underline-offset: .2em; } button.plain:hover:not(:disabled) { background: none; border-color: transparent; text-decoration-thickness: 2px; }
-input, textarea, select { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 7px; background: var(--night); } option { background: var(--night); color: var(--ink); } ::placeholder { color: #8d8779; opacity: 1; }
+input, textarea, select { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 7px; background: var(--raised); } option { background: var(--raised); color: var(--ink); } ::placeholder { color: #5d756a; opacity: 1; }
 label { font-weight: 600; }
-:focus-visible { outline: 3px solid #9ccfff; outline-offset: 2px; }
+:focus-visible { outline: 3px solid #3b8fd6; outline-offset: 2px; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; } .row > input { flex: 1 1 200px; width: auto; }
 
 /* tables: rules between the rows, numbers that line up */
@@ -58,7 +60,7 @@ td { padding: 9px 14px 9px 0; line-height: 1.4; vertical-align: top; } tbody tr:
 
 /* what a record says about itself */
 .status { display: inline-flex; align-items: baseline; gap: 8px; } .status::before { content: ""; flex: none; width: 9px; height: 9px; border: 1.5px solid var(--edge); border-radius: 50%; }
-.status.sent::before { background: #a9e4cb; border-color: #a9e4cb; border-radius: 0; } .status.done::before { background: var(--ok); border-color: var(--ok); } .status.ask::before { border: 1.5px dashed var(--ask); background: var(--ask-wash); border-radius: 0; } .status.alarm { color: var(--alarm-ink); font-weight: 600; } .status.alarm::before { background: #ff5f4b; border-color: #ff5f4b; border-radius: 0; }
+.status.sent::before { background: var(--sent); border-color: var(--sent); border-radius: 0; } .status.done::before { background: var(--ok); border-color: var(--ok); } .status.ask::before { border: 1.5px dashed var(--ask); background: var(--ask-wash); border-radius: 0; } .status.alarm { color: var(--alarm-ink); font-weight: 600; } .status.alarm::before { background: var(--match); border-color: var(--match); border-radius: 0; }
 
 /* words that are not kept: only a black bar of the same length is in the page */
 s { text-decoration: none; color: transparent; background: #14130f; border-radius: 1px; padding: 0 2px; user-select: none; }
