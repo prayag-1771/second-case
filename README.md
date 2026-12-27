@@ -2,7 +2,7 @@
 
 **The first case is a mystery. The second case should be an alarm.**
 
-**Try it: [second-case.vercel.app](https://second-case.vercel.app)**
+**Try it: [second-case.vercel.app](https://second-case.vercel.app)**, on a real Meko server that opens when you visit.
 
 In September 2025, a contaminated cough syrup gave children in Chhindwara, India, kidney failure. They were taken to several hospitals, and about a month passed between the first death and the ban on its sale ([Newslaundry](https://www.newslaundry.com/2025/10/07/4-ml-of-poison-four-times-a-day-inside-the-coldrif-tragedy-that-took-17-children-2), [All India Radio](https://newsonair.gov.in/madhya-pradesh-bans-coldrif-cough-syrup-following-childrens-deaths-from-kidney-failure/)). One sick child looks like bad luck. The pattern only shows when a few cases are seen together, and the children may be at different hospitals.
 
