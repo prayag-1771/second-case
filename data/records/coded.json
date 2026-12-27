@@ -1,0 +1,340 @@
+{
+  "resourceType": "Bundle",
+  "id": "practice-record-1",
+  "identifier": {
+    "system": "https://example.org/practice",
+    "value": "practice-record-1"
+  },
+  "type": "document",
+  "timestamp": "2026-12-21T10:20:00+05:30",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000100",
+      "resource": {
+        "resourceType": "Composition",
+        "id": "00000000-0000-4000-8000-000000000100",
+        "status": "final",
+        "type": {
+          "coding": [
+            {
+              "system": "http://snomed.info/sct",
+              "code": "371530004",
+              "display": "Clinical consultation report"
+            }
+          ],
+          "text": "Clinical consultation report"
+        },
+        "subject": {
+          "reference": "urn:uuid:00000000-0000-4000-8000-000000000101",
+          "display": "Patient"
+        },
+        "encounter": {
+          "reference": "urn:uuid:00000000-0000-4000-8000-000000000104",
+          "display": "Encounter"
+        },
+        "date": "2026-12-21T10:20:00+05:30",
+        "author": [
+          {
+            "reference": "urn:uuid:00000000-0000-4000-8000-000000000102",
+            "display": "Dr. Demo Rao"
+          }
+        ],
+        "custodian": {
+          "reference": "urn:uuid:00000000-0000-4000-8000-000000000103",
+          "display": "Demo Hospital"
+        },
+        "title": "Consultation Report",
+        "section": [
+          {
+            "title": "Chief complaints",
+            "code": {
+              "coding": [
+                {
+                  "system": "http://snomed.info/sct",
+                  "code": "422843007",
+                  "display": "Chief complaint section"
+                }
+              ]
+            },
+            "entry": [
+              {
+                "reference": "urn:uuid:00000000-0000-4000-8000-000000000110",
+                "display": "Anuria"
+              },
+              {
+                "reference": "urn:uuid:00000000-0000-4000-8000-000000000111",
+                "display": "Vomiting"
+              }
+            ]
+          },
+          {
+            "title": "Physical Examination",
+            "code": {
+              "coding": [
+                {
+                  "system": "http://snomed.info/sct",
+                  "code": "425044008",
+                  "display": "Physical exam section"
+                }
+              ]
+            },
+            "entry": [
+              {
+                "reference": "urn:uuid:00000000-0000-4000-8000-000000000112",
+                "display": "Creatinine"
+              }
+            ]
+          },
+          {
+            "title": "Medications",
+            "code": {
+              "coding": [
+                {
+                  "system": "http://snomed.info/sct",
+                  "code": "721912009",
+                  "display": "Medication summary document"
+                }
+              ]
+            },
+            "entry": [
+              {
+                "reference": "urn:uuid:00000000-0000-4000-8000-000000000113",
+                "display": "Zukovin syrup"
+              },
+              {
+                "reference": "urn:uuid:00000000-0000-4000-8000-000000000114",
+                "display": "Febzano"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000101",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "00000000-0000-4000-8000-000000000101",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "MR",
+                  "display": "Medical record number"
+                }
+              ]
+            },
+            "system": "https://healthid.ndhm.gov.in",
+            "value": "99-0000-0000-0031"
+          }
+        ],
+        "name": [
+          {
+            "text": "Aarav Demo"
+          }
+        ],
+        "telecom": [
+          {
+            "system": "phone",
+            "value": "+919999900031",
+            "use": "home"
+          }
+        ],
+        "gender": "male",
+        "birthDate": "2022-08-14"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000102",
+      "resource": {
+        "resourceType": "Practitioner",
+        "id": "00000000-0000-4000-8000-000000000102",
+        "identifier": [
+          {
+            "system": "https://doctor.ndhm.gov.in",
+            "value": "demo-doctor"
+          }
+        ],
+        "name": [
+          {
+            "text": "Dr. Demo Rao"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000103",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "00000000-0000-4000-8000-000000000103",
+        "identifier": [
+          {
+            "system": "https://facility.ndhm.gov.in",
+            "value": "demo-hospital"
+          }
+        ],
+        "name": "Demo Hospital"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000104",
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "00000000-0000-4000-8000-000000000104",
+        "status": "finished",
+        "class": {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "subject": {
+          "reference": "urn:uuid:00000000-0000-4000-8000-000000000101",
+          "display": "Patient"
+        },
+        "period": {
+          "start": "2026-12-21T10:20:00+05:30"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000110",
+      "resource": {
+        "resourceType": "Condition",
+        "id": "00000000-0000-4000-8000-000000000110",
+        "clinicalStatus": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+              "code": "active",
+              "display": "Active"
+            }
+          ]
+        },
+        "code": {
+          "coding": [
+            {
+              "system": "http://snomed.info/sct",
+              "code": "2472002",
+              "display": "Anuria"
+            }
+          ],
+          "text": "Anuria"
+        },
+        "subject": {
+          "reference": "urn:uuid:00000000-0000-4000-8000-000000000101",
+          "display": "Patient"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000111",
+      "resource": {
+        "resourceType": "Condition",
+        "id": "00000000-0000-4000-8000-000000000111",
+        "clinicalStatus": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+              "code": "active",
+              "display": "Active"
+            }
+          ]
+        },
+        "code": {
+          "coding": [
+            {
+              "system": "http://snomed.info/sct",
+              "code": "422400008",
+              "display": "Vomiting"
+            }
+          ],
+          "text": "Vomiting"
+        },
+        "subject": {
+          "reference": "urn:uuid:00000000-0000-4000-8000-000000000101",
+          "display": "Patient"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000112",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "00000000-0000-4000-8000-000000000112",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "2160-0",
+              "display": "Creatinine [Mass/volume] in Serum or Plasma"
+            }
+          ],
+          "text": "Creatinine"
+        },
+        "subject": {
+          "reference": "urn:uuid:00000000-0000-4000-8000-000000000101",
+          "display": "Patient"
+        },
+        "valueQuantity": {
+          "value": 4.1,
+          "unit": "mg/dL",
+          "system": "http://unitsofmeasure.org",
+          "code": "mg/dL"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000113",
+      "resource": {
+        "resourceType": "MedicationStatement",
+        "id": "00000000-0000-4000-8000-000000000113",
+        "contained": [
+          {
+            "resourceType": "Medication",
+            "id": "bottle",
+            "code": {
+              "text": "Zukovin syrup"
+            },
+            "batch": {
+              "lotNumber": "ZK-207"
+            }
+          }
+        ],
+        "status": "active",
+        "medicationReference": {
+          "reference": "#bottle",
+          "display": "Zukovin syrup"
+        },
+        "subject": {
+          "reference": "urn:uuid:00000000-0000-4000-8000-000000000101",
+          "display": "Patient"
+        },
+        "dateAsserted": "2026-12-21T10:20:00+05:30"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000114",
+      "resource": {
+        "resourceType": "MedicationRequest",
+        "id": "00000000-0000-4000-8000-000000000114",
+        "status": "active",
+        "intent": "order",
+        "medicationCodeableConcept": {
+          "text": "Febzano"
+        },
+        "subject": {
+          "reference": "urn:uuid:00000000-0000-4000-8000-000000000101",
+          "display": "Patient"
+        },
+        "authoredOn": "2026-12-21T10:20:00+05:30",
+        "requester": {
+          "reference": "urn:uuid:00000000-0000-4000-8000-000000000102",
+          "display": "Dr. Demo Rao"
+        }
+      }
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 // The desk: the tool itself. A hospital writes notes and answers its agents here, and the
 // district's doctor decides the alarms, or the state's doctor when nobody has. The replay at / shows the same patients day by day.
+import coded from "../../data/records/coded.json";
+import inWords from "../../data/records/in-words.json";
 import { api, EMPTY, OPENING, runsOn, wake } from "../api.js";
 import { calling, comparison } from "../compare.js";
 import { $, el, many, product, row, status, table, upper } from "../dom.js";
@@ -25,6 +27,7 @@ let seat = asked.get("at") || DOCTOR;
 let chosen = asked.get("alarm") || ""; // the alarm that is open at the doctor's desk
 let picked = ""; // the signal that was chosen on the timeline
 let typed = ""; // the note being checked, as it was typed
+let record = ""; // the record from the hospital's software that is being checked, if the note came with one
 let busy = false;
 let example = 0;
 const drafts = {}; // each hospital's note that is not saved yet
@@ -100,6 +103,7 @@ function hospital() {
     show(await api(at(`/alarms/${family.alarm}/families/${family.case}`), { said, batch: number }));
     say(`Case ${family.case}: ${familySays(view.families.find((f) => f.alarm === family.alarm && f.case === family.case))[1].replace(/^./, (l) => l.toLowerCase())}`);
   }));
+  arrived();
   const held = view.alarms.filter((a) => a.state !== "turned down").reverse();
   $("held").replaceChildren(...(held.length ? held.map(hold) : [el("p", {}, "None now. When a doctor confirms an alarm, the medicine is listed here.")]));
   ours();
@@ -149,6 +153,65 @@ function ours() {
   $("ours").replaceChildren(...table(heads, rows, find ? "No patient here matches that." : "No patients yet. Write the first note above."));
 }
 
+// Records from the hospital's own software --------------------------------------------------
+
+const inbox = () => `${location.origin}/api/inbox/${view.inbox.key}`;
+
+function arrived() {
+  const { key, waiting } = view.inbox || { key: "", waiting: [] };
+  $("connect").hidden = !key;
+  $("address").value = key ? inbox() : "";
+  const box = $("arrived");
+  const shown = JSON.stringify([key, waiting.map((r) => r.id), record]);
+  box.hidden = !waiting.some((r) => r.id !== record);
+  if (box.dataset.key === shown) {
+    return;
+  }
+  box.dataset.key = shown;
+  const rest = waiting.filter((r) => r.id !== record);
+  box.replaceChildren(el("h3", {}, `${many(rest.length, "record")} from your software ${rest.length === 1 ? "waits" : "wait"} for a check`), el("ul", {}, rest.map((r) => {
+    const check = el("button", { type: "button", className: "main", onclick: () => act(async () => {
+      $("note").value = r.note;
+      record = r.id;
+      await readNote();
+      arrived();
+    }, check, "Reading…") }, "Check it");
+    return el("li", {}, el("p", {}, r.note), check);
+  })));
+}
+
+/** Send an invented visit to the hospital's address, the way its software would. */
+async function sendPractice() {
+  const visit = Object.keys(view.hospitals).indexOf(seat) % 2 ? inWords : coded;
+  const reply = await fetch(inbox(), { method: "POST", headers: { "content-type": "application/fhir+json" }, body: JSON.stringify(visit) }).catch(() => null);
+  const said = await reply?.json().catch(() => null);
+  if (!reply?.ok) {
+    throw new Error(said?.issue?.[0]?.diagnostics || "The record did not arrive. Please try again.");
+  }
+  show(await api(at("/state")));
+  say("The record arrived. Check what the agents read in it.");
+  $("arrived").querySelector("button").focus();
+}
+
+/** While the address is open on the page, look for records that somebody else sends to it. */
+let watching = 0;
+function watchInbox() {
+  clearInterval(watching);
+  if ($("connect").open) {
+    const until = Date.now() + 5 * 60 * 1000;
+    watching = setInterval(async () => {
+      if (Date.now() > until || !$("connect").open || !view.inbox) {
+        clearInterval(watching);
+      } else if (!busy && !document.hidden) {
+        const fresh = await api(at("/state")).catch(() => null);
+        if (fresh && !busy && fresh.viewer === seat && fresh.inbox?.waiting.length !== view.inbox?.waiting.length) {
+          show(fresh);
+        }
+      }
+    }, 5000);
+  }
+}
+
 // A new patient: read, check, save ---------------------------------------------------------
 
 async function readNote() {
@@ -178,16 +241,28 @@ function goes() {
 
 function putAway() {
   $("reading").hidden = true;
-  typed = "";
+  typed = record = "";
+}
+
+/** Do not save. A record that arrived is then removed as well. */
+async function discard() {
+  const id = record;
+  putAway();
+  if (id) {
+    $("note").value = "";
+    show(await api(at(`/arrived/${id}/drop`), {}));
+  }
+  $("note").focus();
 }
 
 async function saveNote() {
   const known = new Set(view.cases.map((c) => c.id));
   const checked = { sign: $("sign").value, medicine: $("medicine").value, batch: batch(), age: $("age").value === "" ? null : Number($("age").value) };
   opening();
-  show(await api("/notes", { hospital: seat, note: typed, checked }));
+  show(await api("/notes", { hospital: seat, note: typed, checked, record }));
   $("note").value = "";
   putAway();
+  arrived();
   const [text, go] = outcome(view.cases.find((c) => c.mine && !known.has(c.id)).id);
   $("saved").replaceChildren(el("p", {}, text), go);
 }
@@ -466,11 +541,14 @@ $("next").addEventListener("click", () => act(nextPatient, $("next"), "Reading t
 $("restart").addEventListener("click", () => act(restart));
 $("fill").addEventListener("click", () => act(fill));
 $("note-form").addEventListener("submit", (e) => { e.preventDefault(); act(readNote, $("read"), "Reading…"); });
-$("note").addEventListener("input", () => typed && putAway());
+$("note").addEventListener("input", () => { if (typed) { putAway(); arrived(); } });
+$("connect").addEventListener("toggle", watchInbox);
+$("copy-address").addEventListener("click", () => navigator.clipboard.writeText($("address").value).then(() => { $("copy-address").textContent = "Copied"; setTimeout(() => { $("copy-address").textContent = "Copy"; }, 2000); }, () => $("address").select()));
+$("practice-record").addEventListener("click", () => act(sendPractice, $("practice-record"), "Sending…"));
 $("example").addEventListener("click", () => { $("note").value = EXAMPLES[example % EXAMPLES.length]; example += 1; putAway(); $("read").focus(); });
 $("reading").addEventListener("input", goes);
 $("reading").addEventListener("submit", (e) => { e.preventDefault(); act(saveNote); });
-$("discard").addEventListener("click", () => { putAway(); $("note").focus(); });
+$("discard").addEventListener("click", () => act(discard));
 $("find-ours").addEventListener("input", ours);
 $("find-signals").addEventListener("input", signals);
 // The front page may have moved the same replay on in another tab.

@@ -49,6 +49,7 @@
       <div class="stack">
       <section class="card new" aria-labelledby="new-title">
         <h2 id="new-title">New patient</h2>
+        <div class="arrived" id="arrived" hidden></div>
         <form id="note-form">
           <label for="note">Doctor's note, in English, Hindi or both</label>
           <textarea id="note" rows="4" maxlength="2000" minlength="3" required placeholder="4y F, no urine since last night, swelling of face. Zukovin syrup, batch ZK 207"></textarea>
@@ -70,6 +71,13 @@
           <div class="row"><button class="main" id="save">Save</button><button type="button" class="plain" id="discard">Do not save</button></div>
         </form>
         <div class="saved" id="saved" role="status"></div>
+        <details class="connect" id="connect">
+          <summary>Take notes from your hospital's software</summary>
+          <p>Your software sends each visit to this address when the doctor closes it, in the standard format for health records (<a href="https://hl7.org/fhir/R4/" target="_blank" rel="noopener">FHIR R4</a>). Nobody types the note again. It waits here for the doctor's check.</p>
+          <label for="address">Address for this hospital</label>
+          <div class="row"><input id="address" readonly><button type="button" id="copy-address">Copy</button><button type="button" id="practice-record">Send a practice record</button></div>
+          <p class="fine">The name, phone and numbers in the record are left out. This is a practice district, so send invented records only. The address ends with this replay.</p>
+        </details>
       </section>
       <section class="card ours" aria-labelledby="ours-title">
         <div class="over"><h2 id="ours-title">Our patients</h2><label for="find-ours">Find <input id="find-ours" type="search" placeholder="Medicine, sign or day"></label></div>

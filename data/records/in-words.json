@@ -1,0 +1,239 @@
+{
+  "resourceType": "Bundle",
+  "id": "practice-record-2",
+  "identifier": {
+    "system": "https://example.org/practice",
+    "value": "practice-record-2"
+  },
+  "type": "document",
+  "timestamp": "2026-12-21T10:20:00+05:30",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000200",
+      "resource": {
+        "resourceType": "Composition",
+        "id": "00000000-0000-4000-8000-000000000200",
+        "status": "final",
+        "type": {
+          "coding": [
+            {
+              "system": "http://snomed.info/sct",
+              "code": "371530004",
+              "display": "Clinical consultation report"
+            }
+          ],
+          "text": "Clinical consultation report"
+        },
+        "subject": {
+          "reference": "urn:uuid:00000000-0000-4000-8000-000000000201",
+          "display": "Patient"
+        },
+        "encounter": {
+          "reference": "urn:uuid:00000000-0000-4000-8000-000000000204",
+          "display": "Encounter"
+        },
+        "date": "2026-12-21T10:20:00+05:30",
+        "author": [
+          {
+            "reference": "urn:uuid:00000000-0000-4000-8000-000000000202",
+            "display": "Dr. Demo Iyer"
+          }
+        ],
+        "custodian": {
+          "reference": "urn:uuid:00000000-0000-4000-8000-000000000203",
+          "display": "Demo Hospital"
+        },
+        "title": "Consultation Report",
+        "section": [
+          {
+            "title": "Chief complaints",
+            "code": {
+              "coding": [
+                {
+                  "system": "http://snomed.info/sct",
+                  "code": "422843007",
+                  "display": "Chief complaint section"
+                }
+              ]
+            },
+            "entry": [
+              {
+                "reference": "urn:uuid:00000000-0000-4000-8000-000000000210",
+                "display": "Facial swelling"
+              }
+            ]
+          },
+          {
+            "title": "Document Reference",
+            "code": {
+              "coding": [
+                {
+                  "system": "http://snomed.info/sct",
+                  "code": "371530004",
+                  "display": "Clinical consultation report"
+                }
+              ]
+            },
+            "entry": [
+              {
+                "reference": "urn:uuid:00000000-0000-4000-8000-000000000211",
+                "display": "The doctor's own words"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000201",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "00000000-0000-4000-8000-000000000201",
+        "identifier": [
+          {
+            "type": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                  "code": "MR",
+                  "display": "Medical record number"
+                }
+              ]
+            },
+            "system": "https://healthid.ndhm.gov.in",
+            "value": "99-0000-0000-0032"
+          }
+        ],
+        "name": [
+          {
+            "text": "Diya Demo"
+          }
+        ],
+        "telecom": [
+          {
+            "system": "phone",
+            "value": "+919999900032",
+            "use": "home"
+          }
+        ],
+        "gender": "female",
+        "birthDate": "2021-03-02"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000202",
+      "resource": {
+        "resourceType": "Practitioner",
+        "id": "00000000-0000-4000-8000-000000000202",
+        "identifier": [
+          {
+            "system": "https://doctor.ndhm.gov.in",
+            "value": "demo-doctor"
+          }
+        ],
+        "name": [
+          {
+            "text": "Dr. Demo Iyer"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000203",
+      "resource": {
+        "resourceType": "Organization",
+        "id": "00000000-0000-4000-8000-000000000203",
+        "identifier": [
+          {
+            "system": "https://facility.ndhm.gov.in",
+            "value": "demo-hospital"
+          }
+        ],
+        "name": "Demo Hospital"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000204",
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "00000000-0000-4000-8000-000000000204",
+        "status": "finished",
+        "class": {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+          "code": "AMB",
+          "display": "ambulatory"
+        },
+        "subject": {
+          "reference": "urn:uuid:00000000-0000-4000-8000-000000000201",
+          "display": "Patient"
+        },
+        "period": {
+          "start": "2026-12-21T10:20:00+05:30"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000210",
+      "resource": {
+        "resourceType": "Condition",
+        "id": "00000000-0000-4000-8000-000000000210",
+        "clinicalStatus": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+              "code": "active",
+              "display": "Active"
+            }
+          ]
+        },
+        "code": {
+          "coding": [
+            {
+              "system": "http://snomed.info/sct",
+              "code": "278528006",
+              "display": "Facial swelling"
+            }
+          ],
+          "text": "Facial swelling"
+        },
+        "subject": {
+          "reference": "urn:uuid:00000000-0000-4000-8000-000000000201",
+          "display": "Patient"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:00000000-0000-4000-8000-000000000211",
+      "resource": {
+        "resourceType": "DocumentReference",
+        "id": "00000000-0000-4000-8000-000000000211",
+        "status": "current",
+        "docStatus": "final",
+        "type": {
+          "coding": [
+            {
+              "system": "http://snomed.info/sct",
+              "code": "371530004",
+              "display": "Clinical consultation report"
+            }
+          ],
+          "text": "Clinical consultation report"
+        },
+        "subject": {
+          "reference": "urn:uuid:00000000-0000-4000-8000-000000000201",
+          "display": "Patient"
+        },
+        "content": [
+          {
+            "attachment": {
+              "contentType": "text/plain; charset=utf-8",
+              "language": "hi-IN",
+              "title": "The doctor's own words",
+              "data": "TmFtZTogRGl5YSBEZW1vLCA1eSBGLCBwaCA5OTk5OSAwMDAzMi4gRGl5YSBrbyBrYWwgcmFhdCBzZSBwZXNoYWIgbmFoaSBodWEsIGNoZWhyZSBwYXIgc3VqYW4uIEtoYW5zaSBrZSBsaXllIFp1a292aW4gc3lydXAsIGJhdGNoIFpLIDIwNywgcGFhcyBraSBkdWthbiBzZS4="
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

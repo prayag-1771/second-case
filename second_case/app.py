@@ -14,12 +14,14 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .access import DISTRICT, RULES, notes_of
 from .district import CONFIRMED, TURNED_DOWN, Alarm, District, alone
+from .fhir import NotARecord
 from .meko import CLOUD_URL, LocalMeko, MekoCloud, MekoError
 from .reader import MEDICINES, SIGNS, Model
 from .records import Records
@@ -31,6 +33,8 @@ DOCTOR, STATE = "district", "state"
 DOCTORS = {DOCTOR: "The district doctor", STATE: "The state doctor"}  # who can decide an alarm
 MOST_NOTES = 120  # in one replay
 MOST_READS = 240  # notes read before saving, in one replay
+MOST_ARRIVED = 10  # records that wait for a check, at one hospital
+MOST_BYTES = 2_000_000  # in one record
 LINES = 24  # of the log of calls to the shared memory, newest first
 
 
@@ -55,6 +59,9 @@ class Desk:
             self.next = 0
             self.day = 0
             self.reads = 0
+            # Where each hospital's own software sends its records, and the ones that wait for a check.
+            self.inbox = {h: secrets.token_urlsafe(12) for h in DATA["hospitals"]}
+            self.arrived: dict[str, dict[str, str]] = {h: {} for h in DATA["hospitals"]}
 
     def admit(self, hospital: str, note: str, day: int, checked: dict | None = None):
         if len(self.district.cases) >= MOST_NOTES:
@@ -67,6 +74,15 @@ class Desk:
             self.district.teach("guide.md", (ROOT / "data/guide.md").read_bytes())
         self.day = max(self.day, day)
         self.district.admit(hospital, note, self.day, checked)
+
+    def arrive(self, hospital: str, record: dict) -> None:
+        with self.lock:
+            if len(self.arrived[hospital]) >= MOST_ARRIVED:
+                raise HTTPException(429, "Ten records already wait for a check here")
+            if self.reads >= MOST_READS:
+                raise HTTPException(409, "This replay is full. Start again to add more notes.")
+            self.reads += 1
+            self.arrived[hospital][secrets.token_hex(3)] = self.district.arrive(record)
 
     @property
     def memory(self) -> str:
@@ -105,6 +121,13 @@ class Desks:
         if desk and desk.room:
             self.rooms.keep(desk.room)
         return desk
+
+    def inbox(self, key: str) -> tuple[Desk, str] | None:
+        """The desk and the hospital that a record is addressed to."""
+        with self.lock:
+            to = next(((v, h) for v, d in self.open.items() for h, k in d.inbox.items() if secrets.compare_digest(k.encode(), key.encode())), None)
+        desk = self.find(to[0]) if to else None
+        return (desk, to[1]) if desk else None
 
     def new(self) -> tuple[str, Desk]:
         visitor, desk, gone = secrets.token_urlsafe(18), Desk(self), []
@@ -168,6 +191,7 @@ def state(desk: Desk, viewer: str) -> dict:
     upcoming = DATA["notes"][desk.next]["day"] if desk.next < len(DATA["notes"]) else None
     return {
         "day": desk.day, "lastDay": DATA["last_day"], "nextDay": upcoming, "hospitals": d.hospitals, "viewer": viewer, "cases": cases,
+        "inbox": {"key": desk.inbox[viewer], "waiting": [{"id": i, "note": n} for i, n in desk.arrived[viewer].items()]} if viewer in desk.inbox else None,
         "visits": visits, "alarms": alarms, "families": families, "shops": DATA["shops"], "aloneDay": alone(signals), "patients": len(d.cases),
         "signs": {k: s["name"] for k, s in SIGNS.items()}, "words": {s["name"]: {"ask": s["ask"], "warn": s["warn"]} for s in SIGNS.values()}, "medicines": MEDICINES,
         "memory": desk.memory, "records": d.records.kind, "model": d.model.name if d.model else "", "usage": d.usage, "refused": len(d.refusals), "calls": calls,
@@ -186,6 +210,7 @@ class Note(BaseModel):
     hospital: str
     note: str = Field(min_length=3, max_length=2000)
     checked: Checked | None = None
+    record: str = Field(default="", max_length=12)  # the record it came with, which then no longer waits
 
 
 class Answer(BaseModel):
@@ -310,7 +335,39 @@ def create_app() -> FastAPI:
             checked["batch"] = plain(checked["batch"])
         with desk.lock:
             desk.admit(note.hospital, note.note, 1, checked)
+            desk.arrived[note.hospital].pop(note.record, None)
             return state(desk, note.hospital)
+
+    @app.post("/api/inbox/{key}", status_code=202)
+    async def arrive(key: str, request: Request):
+        """A hospital's own software sends the record of a visit here, as a FHIR R4 bundle. The key in the
+        address stands for one hospital in one replay. The answer is in the same format."""
+        def says(code: int, kind: str, text: str):
+            return JSONResponse({"resourceType": "OperationOutcome", "issue": [{"severity": "information" if code == 202 else "error", "code": kind, "diagnostics": text}]}, code, media_type="application/fhir+json")
+
+        to = desks.inbox(key)
+        if to is None:
+            return says(404, "not-found", "This address is not in use. Take the new one from the hospital's desk.")
+        body = bytearray()
+        async for piece in request.stream():
+            body += piece
+            if len(body) > MOST_BYTES:
+                return says(413, "too-long", "A record may have 2 MB")
+        desk, hospital = to
+        try:
+            await run_in_threadpool(desk.arrive, hospital, json.loads(body))
+        except (NotARecord, json.JSONDecodeError, UnicodeDecodeError, RecursionError) as error:
+            return says(422, "invalid", str(error) if isinstance(error, NotARecord) else "This is not JSON")
+        except HTTPException as error:
+            return says(error.status_code, "throttled", error.detail)
+        return says(202, "informational", f"It waits at {DATA['hospitals'][hospital]} for a doctor's check. Nothing was kept or shared yet.")
+
+    @app.post("/api/arrived/{record}/drop")
+    def drop(desk: MyDesk, record: str, viewer_name: str):
+        """The doctor does not want to save a record that arrived."""
+        at_a_hospital(viewer_name)
+        desk.arrived[viewer_name].pop(record, None)
+        return state(desk, viewer_name)
 
     @app.post("/api/cases/{case_id}/answer")
     def answer(desk: MyDesk, case_id: str, body: Answer, viewer_name: str):

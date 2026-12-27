@@ -14,6 +14,7 @@ from collections import Counter
 from dataclasses import dataclass, field, replace
 
 from .access import DISTRICT, Desk, NotAllowed, Packs, notes_of
+from .fhir import read_record, settle
 from .meko import MekoError
 from .reader import SIGNS, Facts, Model, find_batch, find_medicine, names, read_note
 from .records import Records
@@ -147,10 +148,19 @@ class District:
         clean = without_identity(note)
         if clean not in self.readings:
             facts = read_note(clean, self.model)
-            if len(self.readings) >= 20:
+            if len(self.readings) >= 40:
                 self.readings.clear()
             self.readings[clean] = facts
         return clean, self.readings[clean]
+
+    def arrive(self, record: dict) -> str:
+        """Read a record that a hospital's own software sent. Like a typed note, it is kept nowhere
+        until its doctor has checked it."""
+        note, known = read_record(record)
+        with self.lock:
+            clean, facts = self.read(note)
+            self.readings[clean] = settle(facts, known)
+        return clean
 
     def admit(self, hospital: str, note: str, day: int, checked: dict | None = None) -> Case:
         """Keep a patient's note. `checked` has the sign, medicine, batch and age as the doctor left them."""

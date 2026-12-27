@@ -34,7 +34,7 @@ On the same day, a third hospital's agent finds a child in its own old notes who
 
 | Where you sit | What you do there |
 |---|---|
-| At one of four hospitals | Write a doctor's note, check what the agents read, answer their questions, see which medicines to stop, and call the families who were given one |
+| At one of four hospitals | Write a doctor's note, or let the hospital's own software send it. Check what the agents read, answer their questions, see which medicines to stop, and call the families who were given one |
 | As the district doctor | See which alarms wait, what counted and what was left out, then confirm and print the letter, or turn the alarm down with a reason. Follow the calls and the bottles until everyone is safe |
 | As the state doctor | See the alarms that nobody decided for a day, and decide them |
 | At one of five medicine shops | See what to put aside or stop selling, count the bottles, and print a notice for the counter in English and Hindi |
@@ -42,6 +42,16 @@ On the same day, a third hospital's agent finds a child in its own old notes who
 ![The hospital's desk: a doctor's note, what the agents read from it to check, and what stays and what goes to the district](docs/hospital.webp)
 
 Nothing is kept or sent until the doctor who wrote the note has checked it.
+
+**Nobody types a note twice.** A hospital that already writes its visits on a computer can let that software send them. Each hospital's desk has an address for this, and it takes the standard format for health records, FHIR R4, which [India's digital health mission](https://nrces.in/ndhm/fhir/r4/) uses too. The record becomes a short note without a name and waits for the doctor's check:
+
+```
+curl -H "content-type: application/fhir+json" --data @data/records/coded.json <the address on the hospital's desk>
+```
+
+> 4y M. Anuria, Vomiting. Creatinine 4.1. Took Zukovin syrup batch ZK-207. Prescribed now: Febzano.
+
+It keeps apart what the patient took before and what was prescribed now, because a medicine given for the sign cannot be its cause. It leaves out what a doctor has ruled out, and old illnesses do not count as signs. "Send a practice record" on the desk tries it with one press.
 
 ![The district doctor's desk: one alarm waits, with the two matching patients, the shops that were sent the batch, and what to do](docs/desk.webp)
 
@@ -144,7 +154,7 @@ To run such a copy yourself, link a Vercel project, make the picture with `room/
 python -m pytest tests
 ```
 
-39 tests. One plays the whole story on a real Meko server, and is skipped if none is set.
+42 tests. One plays the whole story on a real Meko server, and is skipped if none is set.
 
 **To change the page.** Its source is in `ui/` and the built page is in `web/`, so you need Node 22 only for this: `npm install`, then `npm run build`. The district is drawn with three.js. If the browser cannot draw it, the timeline takes its place, and with reduced motion switched on nothing moves.
 
@@ -192,6 +202,7 @@ A false sign at one hospital does not call a doctor by itself. Run it with `pyth
 ## Limits
 
 - All patients, hospitals, shops and medicines here are invented, and the simulations use assumed rates.
+- Records from hospital software were tried with our own two invented ones, which pass a public FHIR R4 validator, and with the example of the Indian standard. No real hospital's software has been connected. Hospitals that work on paper still type one short line.
 - Somebody who was never seen at a hospital is in no note. For them there is the shop's notice, and the count of bottles still out.
 - The desk has no sign-in. You pick a seat from a list, because this is a practice district.
 - The removal of names follows patterns and can miss an unusual one. That is why notes never leave the hospital.

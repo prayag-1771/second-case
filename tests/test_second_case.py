@@ -8,6 +8,7 @@ import pytest
 
 from second_case.access import DISTRICT, RULES, WRITES, Desk, NotAllowed, Packs, notes_of
 from second_case.district import CALL_AGAIN, District, alone, judge
+from second_case.fhir import NotARecord, read_record, settle
 from second_case.meko import LocalMeko, MekoCloud, MekoError
 from second_case.reader import Model, by_rules, find_medicine, names, read_note
 from second_case.records import Records
@@ -417,6 +418,85 @@ def test_each_seat_sees_and_does_only_its_own_part():
     assert web.post("/api/alarms/A1/bottles?viewer_name=lake", json=count).status_code == 404
     assert web.post("/api/alarms/A1/bottles?viewer_name=neem", json=count).json()["alarms"][0]["shops"][0]["out"] == 31
     assert web.post("/api/read", json={"hospital": "neem", "note": "4y F, no urine"}).status_code == 403
+
+
+def record(name):
+    return json.loads((Path(__file__).parents[1] / f"data/records/{name}.json").read_text(encoding="utf-8"))
+
+
+def test_a_record_becomes_a_note_without_a_name():
+    coded, words = read_record(record("coded")), read_record(record("in-words"))
+    assert coded == ("4y M. Anuria, Vomiting. Creatinine 4.1. Took Zukovin syrup batch ZK-207. Prescribed now: Febzano.",
+                     {"sign": "kidney", "medicine": "Zukovin", "batch": "ZK207", "age": 4, "prescribed": "Febzano"})
+    assert words[0].startswith("5y F. Facial swelling.") and "peshab nahi hua" in words[0]
+    for text in (coded[0], words[0]):
+        assert not re.search(r"Demo|Aarav|Diya|99999|Rao|Iyer|99-0000", text)
+    assert (read_note(words[0]).sign, words[1]["medicine"], words[1]["batch"], words[1]["age"]) == ("kidney", "Zukovin", "ZK207", 5)
+
+
+def test_a_record_is_read_for_what_it_says():
+    def change(work):
+        parts = {}
+        visit = record("coded")
+        for e in visit["entry"]:
+            parts.setdefault(e["resource"]["resourceType"], []).append(e["resource"])
+        work(parts, visit)
+        return read_record(visit)
+
+    def only_prescribed(parts, _):
+        parts["MedicationStatement"][0]["status"] = "entered-in-error"
+    note, known = change(only_prescribed)     # a medicine prescribed for the sign cannot be its cause
+    assert "Zukovin" not in note and known["medicine"] == "" and settle(read_note(note), known).medicine == ""
+
+    def refuted(parts, _):
+        parts["Condition"][0]["verificationStatus"] = {"coding": [{"code": "refuted"}]}
+        parts["Observation"][0]["valueQuantity"]["value"] = 0.4
+    note, known = change(refuted)
+    assert "Anuria" not in note and known["sign"] == "" and read_note(note).sign == ""
+
+    def long_ago(parts, visit):
+        section = parts["Composition"][0]["section"][0]
+        parts["Composition"][0]["section"].append({"title": "Medical History", "code": {"coding": [{"code": "371529009"}]}, "entry": [section["entry"].pop(0)]})
+        parts["Observation"][0]["code"]["coding"][0]["code"] = "14682-9"
+        parts["Observation"][0]["valueQuantity"] = {"value": 53, "unit": "umol/L"}
+    note, known = change(long_ago)
+    assert "Earlier illnesses: Anuria" in note and known["sign"] == "" and "Creatinine 0.6" in note
+    for wrong in ([], {"resourceType": "Patient"}, {"resourceType": "Bundle", "entry": [{"resource": {"resourceType": "Patient", "name": [{"text": "X"}]}}, 7, None]}):
+        with pytest.raises(NotARecord):
+            read_record(wrong)
+
+
+def test_a_hospitals_software_sends_its_notes():
+    from fastapi.testclient import TestClient
+
+    from second_case.app import create_app
+
+    app = create_app()
+    web, software = TestClient(app), TestClient(app)  # the software has no cookie, only the address
+    web.get("/api/state")
+    seen = lambda who: web.get(f"/api/state?viewer_name={who}").json()  # noqa: E731
+    assert seen("district")["inbox"] is None and seen("neem")["inbox"] is None and seen("civil")["inbox"]["key"] != seen("devli")["inbox"]["key"]
+    for hospital, name in (("civil", "coded"), ("devli", "in-words")):
+        sent = software.post(f"/api/inbox/{seen(hospital)['inbox']['key']}", content=json.dumps(record(name)), headers={"content-type": "application/fhir+json"})
+        assert sent.status_code == 202 and sent.json()["resourceType"] == "OperationOutcome" and DATA["hospitals"][hospital] in sent.json()["issue"][0]["diagnostics"]
+        (waits,) = seen(hospital)["inbox"]["waiting"]
+        assert seen("district")["calls"]["total"] == 0 or hospital == "devli"  # nothing is kept before the check
+        read = web.post("/api/read", json={"hospital": hospital, "note": waits["note"]}).json()
+        assert (read["sign"], read["medicine"], read["batch"]) == ("kidney", "Zukovin", "ZK207") and read["readBy"].startswith("the hospital's record")
+        after = web.post("/api/notes", json={"hospital": hospital, "note": waits["note"], "record": waits["id"], "checked": {k: read[k] for k in ("sign", "medicine", "batch", "age")}}).json()
+        assert not after["inbox"]["waiting"]
+    assert seen("district")["alarms"][0]["level"] == "second case"     # nobody typed a note
+    key = seen("asha")["inbox"]["key"]
+    assert software.post("/api/inbox/nobody", json=record("coded")).status_code == 404
+    assert software.post(f"/api/inbox/{key}", content="{").status_code == 422 and software.post(f"/api/inbox/{key}", json={"resourceType": "Patient"}).status_code == 422
+    assert software.post(f"/api/inbox/{key}", content="[" * 100000).status_code == 422 and software.post(f"/api/inbox/{key}", content=" " * 2_000_001).status_code == 413
+    codes = [software.post(f"/api/inbox/{key}", json=record("coded")).status_code for _ in range(11)]
+    assert codes == [202] * 10 + [429]
+    first = seen("asha")["inbox"]["waiting"][0]["id"]
+    assert web.post(f"/api/arrived/{first}/drop?viewer_name=civil").status_code == 200 and len(seen("asha")["inbox"]["waiting"]) == 10
+    assert len(web.post(f"/api/arrived/{first}/drop?viewer_name=asha").json()["inbox"]["waiting"]) == 9
+    web.post("/api/restart")
+    assert software.post(f"/api/inbox/{key}", json=record("coded")).status_code == 404  # the address ends with the replay
 
 
 def test_the_practice_counts_fit_what_was_sent():
