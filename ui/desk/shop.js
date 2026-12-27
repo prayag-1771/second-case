@@ -1,5 +1,5 @@
 // A shop's page: which medicine to take off the shelf, how many bottles are still with customers,
-// and a notice for the counter.
+// and a notice for the counter. While no doctor has decided, it only says to put the medicine aside.
 import { counts } from "../../data/district.json";
 import { el, many, product } from "../dom.js";
 
@@ -27,15 +27,24 @@ function notice(view, a) {
     el("div", { className: "row" }, el("button", { type: "button", className: "main", onclick: () => print() }, "Print the notice")));
 }
 
+const had = (a) => `${a.hospitals > 1 ? `Patients at ${a.hospitals} hospitals` : "Patients"} had ${a.sign} after taking it`;
+
+const toStop = (view, a, save) => el("div", { className: "stop" },
+  el("section", { className: "card" }, el("h2", {}, `Stop selling ${product(a)}`), el("p", {}, `${had(a)}, and ${a.decidedBy.replace("The", "the")} confirmed the alarm. Take it off the shelf and keep it apart.`), a.shops.map((sent) => count(view, a, sent, save))),
+  notice(view, a));
+
+/** Nobody has decided for a day, or a doctor has since found that the medicine is not the cause. */
+const aside = (a) => el("section", { className: a.state === "turned down" ? "card" : "card ask" }, a.state === "turned down"
+  ? [el("h2", {}, `You can sell ${product(a)} again`), el("p", {}, `${a.decidedBy} checked the patients on day ${a.decided}, and the medicine is not the likely cause.`)]
+  : [el("h2", {}, `Put ${product(a)} aside for now`), el("p", {}, `${had(a)}. No doctor has decided since day ${a.day}, so please keep it off the shelf until one does. You were sent ${many(a.shops.reduce((sum, s) => sum + s.packs, 0), "bottle")}. This page will say when you can sell it again.`)]);
+
 /** Drawn again only when something changed, so half-typed numbers stay. */
 export function shop(view, box, save) {
-  const key = JSON.stringify([view.viewer, view.alarms]);
+  const key = JSON.stringify([view.viewer, view.alarms.map((a) => ({ ...a, waited: 0 }))]);
   if (box.dataset.key === key) {
     return;
   }
   box.dataset.key = key;
-  box.replaceChildren(...(view.alarms.length ? view.alarms.map((a) => el("div", { className: "stop" },
-    el("section", { className: "card" }, el("h2", {}, `Stop selling ${product(a)}`), el("p", {}, `${a.hospitals > 1 ? `Patients at ${a.hospitals} hospitals` : "Patients"} had ${a.sign} after taking it, and the district doctor confirmed the alarm. Take it off the shelf and keep it apart.`), a.shops.map((sent) => count(view, a, sent, save))),
-    notice(view, a)))
-    : [el("section", { className: "card" }, el("h2", {}, "Nothing to stop now"), el("p", {}, "When the district doctor confirms an alarm about a medicine you were sent, it is shown here."))]));
+  box.replaceChildren(...(view.alarms.length ? view.alarms.map((a) => (a.state === "confirmed" ? toStop(view, a, save) : aside(a)))
+    : [el("section", { className: "card" }, el("h2", {}, "Nothing to stop now"), el("p", {}, "When there is an alarm about a medicine you were sent, it is shown here."))]));
 }

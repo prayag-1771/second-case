@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .access import DISTRICT, RULES, notes_of
-from .district import District, alone
+from .district import CONFIRMED, TURNED_DOWN, Alarm, District, alone
 from .meko import CLOUD_URL, LocalMeko, MekoCloud, MekoError
 from .reader import MEDICINES, SIGNS, Model
 from .records import Records
@@ -27,7 +27,8 @@ from .rooms import Rooms
 
 ROOT = Path(__file__).parents[1]
 DATA = json.loads((ROOT / "data/district.json").read_text(encoding="utf-8"))
-DOCTOR = "district"
+DOCTOR, STATE = "district", "state"
+DOCTORS = {DOCTOR: "The district doctor", STATE: "The state doctor"}  # who can decide an alarm
 MOST_NOTES = 120  # in one replay
 MOST_READS = 240  # notes read before saving, in one replay
 LINES = 24  # of the log of calls to the shared memory, newest first
@@ -117,6 +118,18 @@ class Desks:
         return visitor, desk
 
 
+def concerns(d: District, a: Alarm, viewer: str) -> bool:
+    """Whether an alarm is shown at this seat."""
+    if viewer == STATE:
+        return bool(a.passed)
+    if viewer not in DATA["shops"]:
+        return True
+    # A shop hears of an alarm once it is confirmed, or once nobody has decided for a day. It also
+    # hears how that ended, unless there is a newer alarm about the same medicine.
+    newer = any(o.medicine == a.medicine and o.day > a.day and (o.passed or o.state == CONFIRMED) for o in d.alarms.values())
+    return (bool(a.passed) or a.state == CONFIRMED) and any(s["shop"] == DATA["shops"][viewer] for s in a.shops) and not (a.state == TURNED_DOWN and newer)
+
+
 def state(desk: Desk, viewer: str) -> dict:
     d = desk.district
     signals = [c.signal for c in d.cases.values() if c.signal]
@@ -138,13 +151,14 @@ def state(desk: Desk, viewer: str) -> dict:
     visits = [{"hospital": c.hospital, "day": c.day} for c in d.cases.values() if not c.signal and not shop]
     alarms = [{
         "id": a.id, "sign": SIGNS[a.sign]["name"], "medicine": a.medicine, "batch": a.batch, "level": a.level, "day": a.day, "state": a.state,
-        "cases": [] if shop else [s.case for s in a.cases], "hospitals": len({s.hospital for s in a.cases}), "decidedBy": a.decided_by, "why": a.why,
-        "letter": a.letter if viewer == DOCTOR else "", "guide": a.guide, "shops": [s for s in a.shops if viewer == DOCTOR or s["shop"] == shop],
-        # Every hospital's numbers go to the district's doctor. Who the families are, only their own hospital sees.
-        "reach": [{"hospital": h, "found": c.found, "reached": c.reached, "ill": c.ill, "safe": c.safe} for h, c in a.reach.items()] if viewer == DOCTOR else [],
-    } for a in d.alarms.values() if not shop or (a.state == "confirmed" and any(s["shop"] == shop for s in a.shops))]
+        "cases": [] if shop else [s.case for s in a.cases], "hospitals": len({s.hospital for s in a.cases}), "decidedBy": a.decided_by, "why": "" if shop else a.why,
+        "passed": a.passed, "decided": a.decided, "waited": (a.decided or desk.day) - a.day,
+        "letter": a.letter if viewer in DOCTORS else "", "guide": a.guide, "shops": [s for s in a.shops if viewer in DOCTORS or s["shop"] == shop],
+        # Every hospital's numbers go to the doctors who decide. Who the families are, only their own hospital sees.
+        "reach": [{"hospital": h, "found": c.found, "reached": c.reached, "ill": c.ill, "safe": c.safe} for h, c in a.reach.items()] if viewer in DOCTORS else [],
+    } for a in d.alarms.values() if concerns(d, a, viewer)]
     families = [{"alarm": f.alarm, "case": f.case, "state": f.state, "called": f.called, "again": f.again, "tries": f.tries, "otherBatch": f.other_batch, "due": f.due(desk.day)}
-                for f in d.families.values() if f.hospital == viewer and d.alarms[f.alarm].state != "turned down"]
+                for f in d.families.values() if f.hospital == viewer and d.alarms[f.alarm].state != TURNED_DOWN]
     log, made = d.packs.log, [c for c in d.packs.log if not c.get("refused")]
     by: dict[str, Counter] = {}
     for c in made:
@@ -233,7 +247,7 @@ def create_app() -> FastAPI:
     desks = app.state.desks = Desks()
 
     def viewer(name: str) -> str:
-        if name != DOCTOR and name not in DATA["hospitals"] and name not in DATA["shops"]:
+        if name not in DOCTORS and name not in DATA["hospitals"] and name not in DATA["shops"]:
             raise HTTPException(404, "Unknown viewer")
         return name
 
@@ -323,15 +337,16 @@ def create_app() -> FastAPI:
 
     @app.post("/api/alarms/{alarm_id}/decide")
     def decide(desk: MyDesk, alarm_id: str, body: Decision, viewer_name: str):
-        if viewer_name != DOCTOR:
-            raise HTTPException(403, "Only the district's doctor decides")
-        if alarm_id not in desk.district.alarms:
+        if viewer_name not in DOCTORS:
+            raise HTTPException(403, "Only a doctor decides an alarm")
+        alarm = desk.district.alarms.get(alarm_id)
+        if alarm is None or not concerns(desk.district, alarm, viewer_name):
             raise HTTPException(404, "No such alarm")
         try:
-            desk.district.decide(alarm_id, "The district doctor", body.yes, body.why.strip())
+            desk.district.decide(alarm_id, DOCTORS[viewer_name], body.yes, body.why.strip())
         except ValueError as error:
             raise HTTPException(409, str(error)) from error
-        return state(desk, DOCTOR)
+        return state(desk, viewer_name)
 
     @app.post("/api/alarms/{alarm_id}/families/{case_id}")
     def called(desk: MyDesk, alarm_id: str, case_id: str, body: Call, viewer_name: str):

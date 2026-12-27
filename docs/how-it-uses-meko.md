@@ -66,6 +66,12 @@ The watcher opens that conversation (`conversation_get`), checks each seal and a
 
 Each call to the family is written into the hospital's own trail by the medicine checker, and a new count goes out. A family that is well is called again after 7 days.
 
+**If the doctor does not answer.** On day 9 the watcher looks for a decision, finds none and writes into the same trail:
+
+> **No, not since day 8. The state doctor is called too, and 4 shops are asked to put it aside until a doctor decides.** A few days without one medicine can be made good. Another sick child cannot.
+
+So the trail also shows how long an alarm was left alone, and who ended that.
+
 **The doctor confirms.** The letter to the Drugs Control Officer is kept as an artifact (`artifact_put`), and its hash goes into the trail. The lesson is promoted from memory to shared knowledge (`memory_promote`):
 
 > Confirmed: almost no urine after Zukovin, batch ZK207. 2 patients at 2 hospitals by day 8. One new case is enough to call a doctor.

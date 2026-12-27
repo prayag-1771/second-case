@@ -139,6 +139,53 @@ def test_a_turned_down_alarm_needs_a_third_hospital():
     assert d.alarms["A2"].state == "waiting for a doctor"
 
 
+def test_an_alarm_that_nobody_answers_moves_on_by_itself():
+    d = play(district(), until=8)
+    alarm = d.alarms["A1"]
+    d.admit("civil", "70y F. Catheter blocked, now draining.", 8)     # still the same day
+    assert not alarm.passed
+    d.admit("civil", "30y M. Back pain.", 9)
+    step = d.trail(alarm.thread)[-1]
+    assert alarm.passed == 9 and alarm.state == "waiting for a doctor" and step["metadata"]["level"] == "passed on"
+    assert "not since day 8" in step["output"] and "4 shops are asked to put it aside" in step["output"]
+    d.admit("civil", "30y M. Back pain again.", 12)
+    assert alarm.passed == 9 and d.trail(alarm.thread)[-1] == step     # asked once, not every day
+    letter = d.decide("A1", "The state doctor", True).letter
+    assert alarm.decided == 12 and "The state doctor checked the cases" in letter and "asked on day 9 to put it aside" in letter
+    # A doctor who decides on the same day is never passed over.
+    d = play(district(), until=8)
+    d.decide("A1", "Dr. Demo", True)
+    d.admit("civil", "30y M. Back pain.", 10)
+    assert not d.alarms["A1"].passed and "put it aside" not in d.alarms["A1"].letter
+
+
+def test_shops_and_the_state_doctor_hear_of_an_alarm_that_waits():
+    from fastapi.testclient import TestClient
+
+    from second_case.app import create_app
+
+    for yes in (True, False):
+        web = TestClient(create_app())
+        web.get("/api/state")
+        for _ in range(9):
+            web.post("/api/next", json={})
+        asked = next(c for c in web.get("/api/state?viewer_name=devli").json()["cases"] if c["question"])
+        web.post(f"/api/cases/{asked['id']}/answer?viewer_name=devli", json={"text": "Zukovin, batch ZK-207"})
+        seen = lambda who: web.get(f"/api/state?viewer_name={who}").json()  # noqa: E731
+        early = "/api/alarms/A1/decide?viewer_name=state"
+        assert not seen("neem")["alarms"] and not seen("state")["alarms"] and web.post(early, json={"yes": yes}).status_code == 404
+        web.post("/api/next", json={})  # day 9
+        (held,), (passed,) = seen("neem")["alarms"], seen("state")["alarms"]
+        assert held["state"] == passed["state"] == "waiting for a doctor" and held["passed"] == 9 and passed["waited"] == 1
+        assert not held["cases"] and not held["letter"] and not seen("lake")["alarms"] and not any(c["note"] for c in seen("state")["cases"])
+        assert web.post("/api/alarms/A1/bottles?viewer_name=neem", json={"batch": "ZK207", "shelf": 1, "back": 0}).status_code == 409
+        assert web.post("/api/alarms/A1/decide?viewer_name=neem", json={"yes": yes}).status_code == 403
+        decided = web.post(early, json={"yes": yes, "why": "" if yes else "Same food"}).json()["alarms"][0]
+        assert decided["decidedBy"] == "The state doctor" and decided["decided"] == 9
+        (told,) = seen("neem")["alarms"]
+        assert told["state"] == ("confirmed" if yes else "turned down") and not told["why"]
+
+
 def test_trail_says_what_was_used_and_what_was_left_out():
     d = play(district())
     d.admit("asha", "4y F, nil urine output since morning, Febzano given", 25)

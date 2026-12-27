@@ -62,6 +62,7 @@ const next = button("Next patient", () => { stop(); act(admit); });
 const again = button("Start again", () => { stop(); act(restart); }, "plain");
 const confirmIt = button("Confirm and write the letter", () => act(() => decide(true, "")), "main");
 const toDoctor = button("Go to the district doctor", () => act(() => go(DOCTOR)), "main");
+const nobody = button("If nobody decides", () => act(admit));
 const deskOf = (text) => el("a", { className: "button", href: `/desk/?at=${DOCTOR}&alarm=${openAlarm().id}` }, text);
 const answer = el("input", { id: "answer", required: true, autocomplete: "off" });
 const ask = el("form", { className: "ask", onsubmit: (e) => { e.preventDefault(); act(reply); } }, el("label", { htmlFor: "answer" }, "What the nurse reads on the bottle"),
@@ -78,8 +79,12 @@ function scene() {
   }
   if (alarm?.state === WAITING) {
     const n = alarm.cases.length;
+    if (alarm.passed) {
+      return { state: "alarm", title: "Nobody has decided, so the alarm moves on by itself", text: `Day ${alarm.passed}: the state doctor is called too, and the shops put ${product(alarm)} aside until a doctor decides.`,
+        act: viewer === DOCTOR ? [confirmIt, deskOf("Examine it at the desk")] : [toDoctor] };
+    }
     return { state: "alarm", title: n === 2 ? "Second similar case. A doctor is called" : n < 2 ? "Known pattern. One case calls a doctor" : `${n} similar cases. A doctor is called`,
-      text: `${many(n, "patient")} at ${many(alarm.hospitals, "hospital")} ${n === 1 ? "has" : "have"} ${alarm.sign} after ${product(alarm)}. A doctor must check.`, act: viewer === DOCTOR ? [confirmIt, deskOf("Examine it at the desk")] : [toDoctor] };
+      text: `${many(n, "patient")} at ${many(alarm.hospitals, "hospital")} ${n === 1 ? "has" : "have"} ${alarm.sign} after ${product(alarm)}. A doctor must check.`, act: viewer === DOCTOR ? [confirmIt, deskOf("Examine it at the desk"), view.nextDay === null ? null : nobody] : [toDoctor] };
   }
   const missing = unknown();
   if (missing) {
@@ -92,8 +97,8 @@ function scene() {
   }
   if (alarm?.state === "confirmed") {
     const last = view.cases.filter((c) => alarm.cases.includes(c.id)).sort((a, b) => a.day - b.day).at(-1);
-    return last && last.day > alarm.day
-      ? { state: "quiet", title: "This time one case was enough", text: `The doctor confirmed the pattern on day ${alarm.day}, so the patient at ${name(last.hospital)} was matched at once.`, act: controls }
+    return last && last.day > alarm.decided
+      ? { state: "quiet", title: "This time one case was enough", text: `The doctor confirmed the pattern on day ${alarm.decided}, so the patient at ${name(last.hospital)} was matched at once.`, act: controls }
       : { state: "quiet", title: "Confirmed by the doctor. The letter is ready", text: "Every hospital's agents now know this pattern. The next single case will call a doctor.", act: viewer === DOCTOR ? [play, deskOf("Read the letter")] : controls };
   }
   if (alarm) {

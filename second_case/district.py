@@ -1,7 +1,8 @@
 """The five agents at work, from a doctor's note to a letter that asks for the sale to stop.
 
 The rules that raise an alarm are plain code. A language model only reads notes. A doctor
-decides every alarm, and nothing is sent anywhere without one.
+decides every alarm. One thing happens without a doctor: when nobody has decided by the next
+day, the shops are asked to put the medicine aside, and a second doctor is called.
 """
 from __future__ import annotations
 
@@ -20,6 +21,8 @@ from .signals import Count, Signal, without_identity
 
 WINDOW = 45        # days in which cases count as similar
 CALL_AGAIN = 7     # days until the second call to a family whose child was still well
+PASS_ON = 1        # days an alarm waits for the district's doctor before the state's doctor is called too
+WAITING, CONFIRMED, TURNED_DOWN = "waiting for a doctor", "confirmed", "turned down"
 CALL, STRONG, KNOWN, ASK, FIRST = "second case", "strong", "known pattern", "ask", "first"
 
 
@@ -44,7 +47,9 @@ class Alarm:
     day: int
     cases: list[Signal]
     batch: str = ""
-    state: str = "waiting for a doctor"
+    state: str = WAITING
+    passed: int = 0     # the day it went on to the state's doctor, because nobody had decided
+    decided: int = 0    # the day of the decision
     decided_by: str = ""
     why: str = ""
     letter: str = ""
@@ -160,6 +165,7 @@ class District:
             case = Case(secrets.token_hex(4).upper(), hospital, day, clean, facts)
             self.cases[case.id] = case
             self.packs.day = max(self.packs.day, day)
+            self._pass_on()
             pack = notes_of(hospital)
             reader = self.desk("note_reader", hospital)
             case.thread = reader.thread(pack, f"case-{case.id}", f"Case {case.id}")
@@ -252,7 +258,7 @@ class District:
             lessons = [k.get("chunk_text", "") for k in found["results"].get("knowledge_base") or []]
             lessons = [t for t in lessons if t.startswith(("Confirmed:", "Turned down:")) and t.endswith(self.mark or ".")]
             confirmed = any(t.startswith("Confirmed:") and new.medicine and new.medicine in t and (not new.batch or new.batch in t or "batch unknown" in t) for t in lessons)
-            turned_down = any(a.state == "turned down" and a.medicine == new.medicine and a.sign == new.sign and new.day - a.day < WINDOW for a in self.alarms.values())
+            turned_down = any(a.state == TURNED_DOWN and a.medicine == new.medicine and a.sign == new.sign and new.day - a.day < WINDOW for a in self.alarms.values())
             if not new.genuine(self.keys.get(new.hospital)):
                 level, counted, left_out = "forged", [], []
             else:
@@ -294,7 +300,7 @@ class District:
 
     def _raise(self, new: Signal, level: str, counted: list[Signal]) -> Alarm:
         batch = next((s.batch for s in counted if s.batch), "")
-        alarm = next((a for a in self.alarms.values() if a.sign == new.sign and a.medicine == new.medicine and a.state != "turned down"
+        alarm = next((a for a in self.alarms.values() if a.sign == new.sign and a.medicine == new.medicine and a.state != TURNED_DOWN
                       and (not a.batch or not batch or a.batch == batch) and new.day - a.day < WINDOW), None)
         if alarm is None:
             alarm = Alarm(f"A{len(self.alarms) + 1}", new.sign, new.medicine, level, new.day, sorted(counted, key=lambda s: s.day), batch)
@@ -304,6 +310,23 @@ class District:
             alarm.level = level if alarm.level == CALL else alarm.level
         alarm.shops = self.records.shops_with(alarm.medicine, alarm.batch)
         return alarm
+
+    def _pass_on(self) -> None:
+        """An alarm that nobody has answered does not stay with one person. The shops put the medicine
+        aside, and the state's doctor can decide too. Any decision ends it."""
+        day = self.packs.day
+        for alarm in self.alarms.values():
+            if alarm.state != WAITING or alarm.passed or day - alarm.day < PASS_ON:
+                continue
+            alarm.passed = day
+            shops = len({s["shop"] for s in alarm.shops})
+            named = alarm.medicine + (f" batch {alarm.batch}" if alarm.batch else "")
+            self.desk("watcher").write_turn(
+                DISTRICT, alarm.thread, f"Has a doctor decided about {named}?",
+                f"No, not since day {alarm.day}. The state doctor is called too" + (f", and {shops} {'shop is' if shops == 1 else 'shops are'} asked to put it aside until a doctor decides." if shops else "."),
+                "A few days without one medicine can be made good. Another sick child cannot.",
+                ["Look for a decision", "Call the state doctor", "Ask the shops that were sent it to put it aside"],
+                {"level": "passed on", "alarm": alarm.id, "day": day, "waited": day - alarm.day, "shops": shops})
 
     # Reaching everyone who was given the medicine -------------------------------------------
 
@@ -330,8 +353,8 @@ class District:
         """List a patient for a call if the note names the medicine and the patient is not ill."""
         given = case.facts.medicine == alarm.medicine or names(case.note, alarm.medicine)
         other = case.facts.medicine == alarm.medicine and case.facts.batch and alarm.batch and case.facts.batch != alarm.batch
-        listed = any(f.case == case.id and self.alarms[f.alarm].medicine == alarm.medicine and self.alarms[f.alarm].state != "turned down" for f in self.families.values())
-        if not given or other or listed or case.facts.sign or alarm.state == "turned down" or abs(self.packs.day - case.day) >= WINDOW:
+        listed = any(f.case == case.id and self.alarms[f.alarm].medicine == alarm.medicine and self.alarms[f.alarm].state != TURNED_DOWN for f in self.families.values())
+        if not given or other or listed or case.facts.sign or alarm.state == TURNED_DOWN or abs(self.packs.day - case.day) >= WINDOW:
             return False
         self.families[alarm.id, case.id] = Family(alarm.id, case.id, case.hospital, self.packs.day)
         return True
@@ -340,7 +363,7 @@ class District:
         """The hospital called one family. `said` is "well", "ill" or "no answer"."""
         with self.lock:
             family, alarm, case, day = self.families[alarm_id, case_id], self.alarms[alarm_id], self.cases[case_id], self.packs.day
-            if alarm.state == "turned down":
+            if alarm.state == TURNED_DOWN:
                 raise ValueError("The doctor turned this alarm down, so nobody needs a call")
             if not family.due(day):
                 raise ValueError(f"The second call is on day {family.again}" if family.state == "well" else "This family needs no more calls")
@@ -396,7 +419,7 @@ class District:
         """A shop counts what is on its shelf and what customers brought back. The rest is still out."""
         with self.lock:
             alarm = self.alarms[alarm_id]
-            if alarm.state != "confirmed":
+            if alarm.state != CONFIRMED:
                 raise ValueError("Shops count after the doctor has confirmed the alarm")
             sent = next((s for s in alarm.shops if (s["shop"], s["batch"]) == (shop, batch)), None)
             if sent is None:
@@ -418,19 +441,19 @@ class District:
         """A doctor confirms or turns down an alarm. Both teach the district."""
         with self.lock:
             alarm = self.alarms[alarm_id]
-            if alarm.state != "waiting for a doctor":
+            if alarm.state != WAITING:
                 raise ValueError("This alarm is already decided")
             watcher = self.desk("watcher")
-            alarm.decided_by, alarm.why = doctor, why
+            alarm.decided_by, alarm.why, alarm.decided = doctor, why, self.packs.day
             name, batch = SIGNS[alarm.sign]["name"], f"batch {alarm.batch}" if alarm.batch else "batch unknown"
             if yes:
-                alarm.state, alarm.letter = "confirmed", self._letter(alarm)
+                alarm.state, alarm.letter = CONFIRMED, self._letter(alarm)
                 kept = watcher.call("artifact_put", DISTRICT, filename=f"hold-{alarm.medicine.replace(' ', '-').lower()}.md",
                                     content_base64=base64.b64encode(alarm.letter.encode()).decode(), content_type="text/markdown", conversation_id=alarm.thread)
                 alarm.letter_hash = kept.get("content_hash") or hashlib.sha256(alarm.letter.encode()).hexdigest()
                 lesson = f"Confirmed: {name} after {alarm.medicine}, {batch}. {len(alarm.cases)} patients at {len({s.hospital for s in alarm.cases})} hospitals by day {alarm.day}. One new case is enough to call a doctor."
             else:
-                alarm.state = "turned down"
+                alarm.state = TURNED_DOWN
                 lesson = f"Turned down: {name} after {alarm.medicine}, {batch}. Reason: {why or 'not given'}. Wait for a third hospital before calling again."
             added = watcher.call("memory_add", DISTRICT, text=lesson + self.mark, conversation_id=alarm.thread, metadata={"alarm": alarm.id})
             promoted = [r["id"] for r in added.get("results", [])]
@@ -439,7 +462,7 @@ class District:
                 watcher.call("memory_promote", DISTRICT, conversation_id=alarm.thread, memory_ids=promoted)
             watcher.write_turn(DISTRICT, alarm.thread, f"{doctor} decides alarm {alarm.id}", alarm.state.capitalize() + ("." if not why else f": {why}"),
                                "Only a doctor can decide. The decision becomes shared knowledge.", ["Record the decision", "Write the letter" if yes else "Raise the bar for this medicine", "Promote the lesson"],
-                               {"level": "decision", "alarm": alarm.id, "lesson": lesson, "letter": alarm.letter_hash, "day": alarm.day})
+                               {"level": "decision", "alarm": alarm.id, "lesson": lesson, "letter": alarm.letter_hash, "day": alarm.decided})
             return alarm
 
     def _letter(self, a: Alarm) -> str:
@@ -454,7 +477,7 @@ Subject: Please hold the sale of {a.medicine}{f' batch {a.batch}' if a.batch els
 {len(a.cases)} patients at {len({s.hospital for s in a.cases})} hospitals had {SIGNS[a.sign]['name']} after taking {a.medicine}:
 {rows}
 {others}
-Shops that were sent this medicine:
+Shops that were sent this medicine{f', and were asked on day {a.passed} to put it aside' if a.passed else ''}:
 {shops}
 
 Please collect samples from these shops, test them for {SIGNS[a.sign]['test']}, and stop the sale until the result is known.

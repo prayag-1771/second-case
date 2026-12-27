@@ -1,5 +1,5 @@
 // The desk: the tool itself. A hospital writes notes and answers its agents here, and the
-// district's doctor decides the alarms. The replay at / shows the same patients day by day.
+// district's doctor decides the alarms, or the state's doctor when nobody has. The replay at / shows the same patients day by day.
 import { api, EMPTY, OPENING, runsOn, wake } from "../api.js";
 import { calling, comparison } from "../compare.js";
 import { $, el, many, product, row, status, table, upper } from "../dom.js";
@@ -9,6 +9,8 @@ import { families, familySays, followUp, others, progress } from "./reach.js";
 import { shop } from "./shop.js";
 
 const DOCTOR = "district";
+const STATE = "state"; // the doctor an alarm goes on to when nobody has decided it for a day
+const DOCTORS = { [DOCTOR]: "The district doctor", [STATE]: "The state doctor" };
 const WAITING = "waiting for a doctor";
 const FILL_TO = 8; // the day of the second case
 const EXAMPLES = [
@@ -36,7 +38,7 @@ const byId = (id) => view.cases.find((c) => c.id === id);
 const alarmOf = (id) => view.alarms.findLast((a) => a.cases.includes(id));
 const patient = (c) => (c.age === "unknown" ? "Age not known" : upper(c.age));
 const link = (text, work) => el("button", { type: "button", className: "link", onclick: () => act(work) }, text);
-const toDoctor = (alarm) => (seat === DOCTOR ? "" : link("Go to the district doctor", () => move(DOCTOR, alarm.id)));
+const toDoctor = (alarm) => (DOCTORS[seat] ? "" : link("Go to the district doctor", () => move(DOCTOR, alarm.id)));
 const goTo = (words, place) => link(words, () => move(place));
 const band = (age) => (age === "" ? "of unknown age" : age < 5 ? "under 5" : age <= 12 ? "5 to 12" : "over 12");
 
@@ -99,7 +101,7 @@ function hospital() {
     say(`Case ${family.case}: ${familySays(view.families.find((f) => f.alarm === family.alarm && f.case === family.case))[1].replace(/^./, (l) => l.toLowerCase())}`);
   }));
   const held = view.alarms.filter((a) => a.state !== "turned down").reverse();
-  $("held").replaceChildren(...(held.length ? held.map(hold) : [el("p", {}, "None now. When the district doctor confirms an alarm, the medicine is listed here.")]));
+  $("held").replaceChildren(...(held.length ? held.map(hold) : [el("p", {}, "None now. When a doctor confirms an alarm, the medicine is listed here.")]));
   ours();
 }
 
@@ -128,8 +130,9 @@ function question(c) {
 
 function hold(a) {
   const sure = a.state === "confirmed";
-  return el("article", { className: sure ? "hold sure" : "hold" }, el("h3", {}, sure ? `Stop giving ${product(a)}` : `Being checked: ${product(a)}`),
-    el("p", {}, `${upper(a.sign)} in ${many(a.cases.length, "patient")} at ${many(a.hospitals, "hospital")}. ${sure ? "Confirmed by the district doctor." : "The district doctor has been called."}`), guide(a, "h4"));
+  const says = sure ? `Confirmed by ${a.decidedBy.replace("The", "the")}.` : a.passed ? `No doctor has decided since day ${a.day}. Give something else until one does.` : "The district doctor has been called.";
+  return el("article", { className: sure ? "hold sure" : "hold" }, el("h3", {}, sure ? `Stop giving ${product(a)}` : a.passed ? `Do not give for now: ${product(a)}` : `Being checked: ${product(a)}`),
+    el("p", {}, `${upper(a.sign)} in ${many(a.cases.length, "patient")} at ${many(a.hospitals, "hospital")}. ${says}`), guide(a, "h4"));
 }
 
 function ours() {
@@ -212,7 +215,7 @@ function outcome(id) {
   return [`${saved} ${alarm.cases.length > 1 ? `${many(alarm.cases.length, "patient")} at ${many(alarm.hospitals, "hospital")} now match` : "This pattern was confirmed before, so one case is enough"}. The district doctor is called.`, toDoctor(alarm)];
 }
 
-// The district doctor ----------------------------------------------------------------------
+// A doctor who decides --------------------------------------------------------------------
 
 function doctor() {
   const waiting = view.alarms.filter((a) => a.state === WAITING);
@@ -220,11 +223,11 @@ function doctor() {
   if (!view.alarms.some((a) => a.id === chosen)) {
     chosen = (waiting[0] || decided[0])?.id || "";
   }
-  $("title").textContent = "The district doctor";
+  $("title").textContent = DOCTORS[seat];
   $("summary").textContent = `${waiting.length ? `${many(waiting.length, "alarm")} ${waiting.length === 1 ? "waits" : "wait"} for your decision` : "Nothing waits for your decision"}.${view.cases.length ? ` ${many(view.cases.length, "signal")} from ${many(new Set(view.cases.map((c) => c.hospital)).size, "hospital")}.` : ""}`;
   const list = (title, alarms, none, says) => [el("h2", {}, title), alarms.length ? el("ul", {}, alarms.map((a) => el("li", {}, el("button", { type: "button", "aria-current": a.id === chosen ? "true" : null, onclick: () => { chosen = a.id; render(); $("alarm-title").focus(); } },
     el("b", {}, product(a)), el("span", {}, `${upper(a.sign)}, ${many(a.cases.length, "patient")} at ${many(a.hospitals, "hospital")}`), status(...says(a)))))) : el("p", {}, none)];
-  $("queue").replaceChildren(...list("Waiting for you", waiting, "Nothing is waiting.", (a) => ["alarm", `Since day ${a.day}`]), ...list("Decided", decided, "Nothing yet.", (a) => (a.state === "confirmed" ? progress(a) : ["", upper(a.state)])));
+  $("queue").replaceChildren(...list("Waiting for you", waiting, "Nothing is waiting.", (a) => ["alarm", `Since day ${a.day}${a.passed ? `, passed on day ${a.passed}` : ""}`]), ...list("Decided", decided, "Nothing yet.", (a) => (a.state === "confirmed" ? progress(a) : ["", upper(a.state)])));
   detail();
   timeline.show(view);
   signals();
@@ -234,13 +237,13 @@ function doctor() {
 function detail() {
   const box = $("alarm");
   const a = view.alarms.find((x) => x.id === chosen);
-  const key = a ? JSON.stringify([a.id, a.state, a.cases, a.reach, a.shops]) : "none";
+  const key = a ? JSON.stringify([seat, a.id, a.state, a.passed && a.waited, a.cases, a.reach, a.shops]) : seat;
   if (box.dataset.key === key) {
     return;
   }
   box.dataset.key = key;
   if (!a) {
-    box.replaceChildren(el("h2", { id: "alarm-title" }, "No alarm yet"), el("p", {}, "You are called when the same serious sign follows the same medicine at two hospitals. One case alone can have many causes, so it only waits here as a signal."));
+    box.replaceChildren(...(seat === STATE ? [el("h2", { id: "alarm-title" }, "Nothing was passed on to you"), el("p", {}, "The district doctor decides first. You are called when an alarm has waited for a day and nobody has decided.")] : [el("h2", { id: "alarm-title" }, "No alarm yet"), el("p", {}, "You are called when the same serious sign follows the same medicine at two hospitals. One case alone can have many causes, so it only waits here as a signal.")]));
     return;
   }
   const matched = a.cases.map(byId).filter(Boolean).sort((x, y) => x.day - y.day);
@@ -272,11 +275,12 @@ function reasons(steps) {
 }
 
 function decision(a) {
+  const who = a.decidedBy === DOCTORS[seat] ? "You" : a.decidedBy;
   if (a.state === "confirmed") {
-    return el("section", { className: "decide done" }, el("h3", {}, "You confirmed this"), el("p", {}, `Every hospital's desk now says to stop giving ${product(a)}. One new case is enough to call you again.`));
+    return el("section", { className: "decide done" }, el("h3", {}, `${who} confirmed this`), el("p", {}, `Every hospital's desk now says to stop giving ${product(a)}. One new case is enough to call you again.`));
   }
   if (a.state !== WAITING) {
-    return el("section", { className: "decide done" }, el("h3", {}, "You turned this down"), el("p", {}, `${a.why ? `Reason: ${a.why.replace(/[.\s]+$/, "")}. ` : ""}It takes a third hospital to call you about this medicine again.`));
+    return el("section", { className: "decide done" }, el("h3", {}, `${who} turned this down`), el("p", {}, `${a.why ? `Reason: ${a.why.replace(/[.\s]+$/, "")}. ` : ""}${a.passed ? "The shops are told that they can sell it again. " : ""}It takes a third hospital to call you about this medicine again.`));
   }
   const why = el("input", { id: "why", required: true, maxLength: 300, autocomplete: "off", placeholder: "For example: same family, same food" });
   const decide = async (yes) => {
@@ -285,9 +289,13 @@ function decision(a) {
     $("alarm-title").focus();
   };
   const yes = el("button", { type: "button", className: "main", onclick: () => act(() => decide(true), yes, "Writing the letter…") }, "Confirm and write the letter");
-  return el("section", { className: "decide" }, el("h3", {}, "Your decision"), el("p", {}, "Call the hospitals and look at the patients first. Nothing is sent by itself."), yes,
+  return el("section", { className: "decide" }, el("h3", {}, "Your decision"), el("p", {}, `Call the hospitals and look at the patients first. ${undecided(a)}`), yes,
     el("form", { onsubmit: (e) => { e.preventDefault(); act(() => decide(false)); } }, el("label", { htmlFor: "why" }, "Or turn it down. What else explains these cases?"), el("div", { className: "row" }, why, el("button", {}, "Turn it down"))));
 }
+
+/** What happens, or has happened, while nobody decides. */
+const undecided = (a) => (!a.passed ? `If nobody decides by tomorrow, the state doctor is called too${a.shops.length ? ", and the shops put this medicine aside" : ""}.`
+  : `This has waited since day ${a.day}. ${seat === STATE ? "The district doctor has not decided, so you were" : "The state doctor was"} called on day ${a.passed}${a.shops.length ? ", and the shops were asked to put it aside. If you turn it down, they can sell it again" : ""}.`);
 
 function letter(a) {
   const copy = el("button", { type: "button", onclick: async () => { await navigator.clipboard.writeText(a.letter); copy.textContent = "Copied"; } }, "Copy the letter");
@@ -330,7 +338,8 @@ function signals() {
 
 function atShop() {
   $("title").textContent = view.shops[seat];
-  $("summary").textContent = view.alarms.length ? `${many(view.alarms.length, "medicine")} to stop.` : "";
+  const [stop, aside] = ["confirmed", WAITING].map((state) => view.alarms.filter((a) => a.state === state).length);
+  $("summary").textContent = [stop && `${many(stop, "medicine")} to stop.`, aside && `${many(aside, "medicine")} to put aside.`].filter(Boolean).join(" ");
   shop(view, $("shop"), (a, counted, told) => act(async () => {
     try {
       show(await api(at(`/alarms/${a.id}/bottles`), counted));
@@ -352,13 +361,13 @@ function render() {
   $("empty").hidden = Boolean(view.patients);
   $("hospital").hidden = !view.hospitals[seat];
   $("shop").hidden = !view.shops[seat];
-  $("doctor").hidden = seat !== DOCTOR;
-  (seat === DOCTOR ? doctor : view.shops[seat] ? atShop : hospital)();
+  $("doctor").hidden = !DOCTORS[seat];
+  (DOCTORS[seat] ? doctor : view.shops[seat] ? atShop : hospital)();
   document.title = `${$("title").textContent} | Second Case`;
   if (view !== EMPTY) {
     $("setup").replaceChildren(`${many(view.calls.total, "call")} to the shared memory so far. `, ...runsOn(view));
   }
-  history.replaceState(null, "", `?at=${seat}${seat === DOCTOR && chosen ? `&alarm=${chosen}` : ""}`);
+  history.replaceState(null, "", `?at=${seat}${DOCTORS[seat] && chosen ? `&alarm=${chosen}` : ""}`);
 }
 
 function show(data) {
@@ -378,8 +387,13 @@ async function move(to, alarm = "") {
   $("title").focus();
 }
 
-/** Say what the next patient of the replay brought. */
+/** Say what the next patient of the replay brought, or what a day without a decision did. */
 function tell(before) {
+  const passed = view.alarms.find((a) => a.passed && a.state === WAITING && !before.alarms.find((b) => b.id === a.id)?.passed);
+  if (passed && !view.shops[seat]) { // a shop's own page says it
+    say(`Day ${passed.passed}: nobody has decided about ${product(passed)}. The state doctor is called too, and the shops put it aside.`, seat === STATE ? "" : link("Go to the state doctor", () => move(STATE, passed.id)));
+    return;
+  }
   const c = view.cases.find((x) => x.serious && !before.cases.some((b) => b.id === x.id));
   if (!c) {
     const visit = view.visits.at(-1);
@@ -462,11 +476,11 @@ $("find-signals").addEventListener("input", signals);
 // The front page may have moved the same replay on in another tab.
 document.addEventListener("visibilitychange", () => !document.hidden && view && act(async () => show(await api(at("/state")))));
 
-if (!EMPTY.hospitals[seat] && !EMPTY.shops[seat]) {
+if (!DOCTORS[seat] && !EMPTY.hospitals[seat] && !EMPTY.shops[seat]) {
   seat = DOCTOR;
 }
 const seats = (label, places) => el("optgroup", { label }, Object.entries(places).map(([id, words]) => el("option", { value: id }, words)));
-$("seat").replaceChildren(el("option", { value: DOCTOR }, "The district doctor"), seats("Hospitals", EMPTY.hospitals), seats("Medicine shops", EMPTY.shops));
+$("seat").replaceChildren(...Object.entries(DOCTORS).map(([id, words]) => el("option", { value: id }, words)), seats("Hospitals", EMPTY.hospitals), seats("Medicine shops", EMPTY.shops));
 $("seat").value = seat;
 
 /** The first answer of the server. Whatever is pressed before it comes waits for it. */

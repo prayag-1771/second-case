@@ -8,6 +8,8 @@ In September 2025, a contaminated cough syrup gave children in Chhindwara, India
 
 Second Case gives each hospital a team of agents that share one governed memory. Patient notes stay inside the hospital. Only an anonymous signal goes out: the sign, the medicine, the batch and the day. When a second similar case appears at another hospital, a doctor is called.
 
+If nobody has decided by the next day, the alarm does not stay with one person. A second doctor is called, and the shops are asked to put the medicine aside.
+
 Then the agents help to reach everybody else who was given the medicine, before they fall ill.
 
 ![Day 8 of the replay: a model of the district, where red lines join two hospitals through the shared memory, next to the live list of calls the agents made to Meko](docs/replay.webp)
@@ -26,7 +28,7 @@ On the same day, a third hospital's agent finds a child in its own old notes who
 - Every call the agents make to the shared memory, with the agent, the datapack and, on a real server, the time it took.
 - A timeline that compares hospitals that share signals with each hospital alone.
 - The reasons behind each alarm, as the auditor reads them back from the shared memory.
-- Two things to try: open a datapack that is closed to an agent, and change a signal on its way. The server refuses the first, and the broken seal gives the second away.
+- Three things to try: leave the alarm of day 8 without an answer, open a datapack that is closed to an agent, and change a signal on its way. The alarm moves on, the server refuses the second, and the broken seal gives the third away.
 
 **The desk** (`/desk/`) is the page for daily work. You choose where you sit.
 
@@ -34,13 +36,24 @@ On the same day, a third hospital's agent finds a child in its own old notes who
 |---|---|
 | At one of four hospitals | Write a doctor's note, check what the agents read, answer their questions, see which medicines to stop, and call the families who were given one |
 | As the district doctor | See which alarms wait, what counted and what was left out, then confirm and print the letter, or turn the alarm down with a reason. Follow the calls and the bottles until everyone is safe |
-| At one of five medicine shops | See what to stop selling, count the bottles, and print a notice for the counter in English and Hindi |
+| As the state doctor | See the alarms that nobody decided for a day, and decide them |
+| At one of five medicine shops | See what to put aside or stop selling, count the bottles, and print a notice for the counter in English and Hindi |
 
 ![The hospital's desk: a doctor's note, what the agents read from it to check, and what stays and what goes to the district](docs/hospital.webp)
 
 Nothing is kept or sent until the doctor who wrote the note has checked it.
 
 ![The district doctor's desk: one alarm waits, with the two matching patients, the shops that were sent the batch, and what to do](docs/desk.webp)
+
+## If nobody decides
+
+Noticing is not enough. [ThePrint](https://theprint.in/ground-reports/a-cough-syrups-trail-of-death-kanchipuram-to-chhindwara-sons-life-cost-rs-30/2760989) reported that a medical college in Nagpur alerted the district hospital in Chhindwara on 16 September 2025. The state banned the sale in early October. So an alarm here cannot get stuck on one desk:
+
+1. **The same day** it goes to the district doctor.
+2. **The next day**, if nobody has decided, the watcher calls the state doctor too. Hospitals are told to give something else, and the shops that were sent the batch are asked to put it aside. Everyone sees since when it waits.
+3. **Any decision ends it.** If a doctor turns the alarm down, the shops read that they can sell the medicine again.
+
+A false alarm can keep a good medicine off the shelf for a few days, and one press ends that. That is the price, and we think it is the right way round: a few days without one syrup can be made good.
 
 ## After the alarm: reach everyone
 
@@ -63,10 +76,10 @@ The district's doctor sees numbers only: how many families each hospital found, 
 | Note reader | Reads a doctor's note in English, Hindi or both. After an alarm, searches the old notes for others who were given the medicine | its own hospital's notes |
 | Medicine checker | Sees that the medicine is missing and asks the nurse. Keeps what each called family said | its own hospital's notes |
 | Signal sharer | Sends the anonymous, signed signal, and later the number of families reached | reads its hospital, writes to the district |
-| Watcher | Compares each new signal with everything the district remembers. Adds up the families and the bottles | district signals only |
+| Watcher | Compares each new signal with everything the district remembers. Passes an alarm on when nobody decides. Adds up the families and the bottles | district signals only |
 | Auditor | Shows why a doctor was called | district signals, read only |
 
-A language model reads the notes. Plain code decides when to call a doctor, and a doctor decides every alarm. Nothing is sent anywhere automatically.
+A language model reads the notes. Plain code decides when to call a doctor, and a doctor decides every alarm. The only thing that happens without a doctor is the request to put a medicine aside, when nobody has decided for a day.
 
 ## How Meko is used
 
@@ -131,7 +144,7 @@ To run such a copy yourself, link a Vercel project, make the picture with `room/
 python -m pytest tests
 ```
 
-37 tests. One plays the whole story on a real Meko server, and is skipped if none is set.
+39 tests. One plays the whole story on a real Meko server, and is skipped if none is set.
 
 **To change the page.** Its source is in `ui/` and the built page is in `web/`, so you need Node 22 only for this: `npm install`, then `npm run build`. The district is drawn with three.js. If the browser cannot draw it, the timeline takes its place, and with reduced motion switched on nothing moves.
 
