@@ -9,7 +9,7 @@ export class Log {
 
   show({ memory, calls }) {
     const { total, refused = 0, last } = calls;
-    this.sum.replaceChildren(el("b", {}, total.toLocaleString("en-IN")), ` so far, on ${memory}`, refused ? el("b", { className: "no" }, `, ${refused} refused`) : "");
+    this.sum.replaceChildren(el("b", {}, total.toLocaleString("en-IN")), memory ? ` so far, on ${memory}` : " so far. A Meko server is starting", refused ? el("b", { className: "no" }, `, ${refused} refused`) : "");
     const newest = last[0]?.n ?? 0;
     if (newest === this.newest && this.table.tBodies.length) {
       return;

@@ -1,6 +1,6 @@
 // The front page: plays 24 days at four hospitals, and shows what the agents and the shared memory
 // do with each note. The tool itself is the desk, in desk/. Both show the same patients.
-import { api, EMPTY, runsOn, wake } from "./api.js";
+import { api, EMPTY, OPENING, runsOn, wake } from "./api.js";
 import { AGENTS } from "./agents.js";
 import { trail } from "./compare.js";
 import { $, el, many, product, still } from "./dom.js";
@@ -198,7 +198,13 @@ async function go(place) {
   }
 }
 
-const admit = async () => { await show(await api(at("/next"), {})); await visitQuestion(); };
+const admit = async () => {
+  if (!view.memory) {
+    $("subline").textContent = OPENING;
+  }
+  await show(await api(at("/next"), {}));
+  await visitQuestion();
+};
 const decide = async (yes, reason) => show(await api(at(`/alarms/${openAlarm().id}/decide`), { yes, why: reason }));
 
 /** When an agent asks for a missing medicine, go to that hospital, so the visitor sees the question. */

@@ -36,7 +36,8 @@ class MekoCloud:
         import httpx
 
         self.url = url
-        self.http = client or httpx.Client(timeout=60)
+        self.http = client or httpx.Client(timeout=60, transport=httpx.HTTPTransport(retries=2))
+        self.lost = False  # whether the server itself has gone, and not only refused something
         self.headers = {
             "Authorization": f"Bearer {key}",
             "Accept": "application/json, text/event-stream",
@@ -54,16 +55,27 @@ class MekoCloud:
         })
         self._send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
+    def _post(self, url: str, **what):
+        import httpx
+
+        try:
+            return self.http.post(url, **what)
+        except httpx.HTTPError as error:
+            self.lost = True
+            raise MekoError("Meko could not be reached.") from error
+
     def _send(self, body: dict):
-        reply = self.http.post(self.url, json=body, headers=self.headers)
+        reply = self._post(self.url, json=body, headers=self.headers)
         if reply.status_code == 404 and self.headers.get("Mcp-Session-Id") and body["method"] == "tools/call":
             # The server has forgotten this session, for example after a restart. Greet it again.
             self._greet()
-            reply = self.http.post(self.url, json=body, headers=self.headers)
+            reply = self._post(self.url, json=body, headers=self.headers)
         if reply.status_code == 401:
             raise MekoError("Meko did not accept the key. Check MEKO_API_KEY in .env.")
         if reply.status_code >= 400:
+            self.lost = reply.status_code in (404, 410) or reply.status_code >= 500
             raise MekoError(f"Meko answered {reply.status_code}.")
+        self.lost = False
         session = reply.headers.get("mcp-session-id")
         if session:
             self.headers["Mcp-Session-Id"] = session
@@ -101,7 +113,7 @@ class MekoCloud:
         offer = self.call("knowledgebase_upload_document", filename=filename, size=len(content), content_hash=hashlib.sha256(content).hexdigest(),
                           content_head_base64=base64.b64encode(content[:3072]).decode(), datapack_id=datapack_id, conversation_id=conversation_id, agent_id=agent_id)
         if not offer.get("already_uploaded"):
-            sent = self.http.post(offer["url"], data=offer.get("fields") or {}, files={"file": (filename, content)})
+            sent = self._post(offer["url"], data=offer.get("fields") or {}, files={"file": (filename, content)})
             if sent.status_code >= 400:
                 raise MekoError(f"The file was not accepted ({sent.status_code}).")
         return offer.get("key", "")

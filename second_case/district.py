@@ -123,6 +123,11 @@ class District:
         self.readings: dict[str, Facts] = {}  # notes that were read, but not saved yet
         self.lock = threading.RLock()
 
+    def move_to(self, meko, ids: dict[str, str]) -> None:
+        """Use another memory. Only before the first note, because nothing is carried over."""
+        self.meko = self.packs.meko = meko
+        self.packs.ids = ids
+
     def desk(self, agent: str, hospital: str | None = None) -> Desk:
         return Desk(agent, self.packs, hospital, self.refusals)
 

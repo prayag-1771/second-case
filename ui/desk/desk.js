@@ -1,6 +1,6 @@
 // The desk: the tool itself. A hospital writes notes and answers its agents here, and the
 // district's doctor decides the alarms. The replay at / shows the same patients day by day.
-import { api, EMPTY, runsOn, wake } from "../api.js";
+import { api, EMPTY, OPENING, runsOn, wake } from "../api.js";
 import { calling, comparison } from "../compare.js";
 import { $, el, many, product, row, status, table, upper } from "../dom.js";
 import { crossed, inked } from "../ink.js";
@@ -43,6 +43,13 @@ const band = (age) => (age === "" ? "of unknown age" : age < 5 ? "under 5" : age
 /** The line at the top that says what has just happened, with a way to go there. */
 function say(text, go = "") {
   $("news").replaceChildren(text, go ? " " : "", go);
+}
+
+/** The first patient of a replay waits for its memory. */
+function opening() {
+  if (!view.memory) {
+    say(OPENING);
+  }
 }
 
 /** Do one thing at a time, and say so if it fails. */
@@ -174,6 +181,7 @@ function putAway() {
 async function saveNote() {
   const known = new Set(view.cases.map((c) => c.id));
   const checked = { sign: $("sign").value, medicine: $("medicine").value, batch: batch(), age: $("age").value === "" ? null : Number($("age").value) };
+  opening();
   show(await api("/notes", { hospital: seat, note: typed, checked }));
   $("note").value = "";
   putAway();
@@ -391,6 +399,7 @@ function tell(before) {
 
 async function nextPatient() {
   const before = view;
+  opening();
   const data = await api(at("/next"), {});
   // a new alarm opens by itself, but never over one the doctor is still deciding
   const fresh = data.alarms.find((a) => a.state === WAITING && !before.alarms.some((b) => b.id === a.id));
@@ -403,6 +412,7 @@ async function nextPatient() {
 
 /** Play the first days in one go, the invented nurse's answer included. */
 async function fill() {
+  opening();
   while (view.nextDay !== null && view.nextDay <= FILL_TO) {
     $("fill").textContent = `Day ${view.nextDay} of ${FILL_TO}…`;
     const data = await api(at("/next"), {});

@@ -23,6 +23,7 @@ from .district import District, alone
 from .meko import CLOUD_URL, LocalMeko, MekoCloud, MekoError
 from .reader import MEDICINES, SIGNS, Model
 from .records import Records
+from .rooms import Rooms
 
 ROOT = Path(__file__).parents[1]
 DATA = json.loads((ROOT / "data/district.json").read_text(encoding="utf-8"))
@@ -36,7 +37,7 @@ class Desk:
     """One visitor's replay of the invented district."""
 
     def __init__(self, desks: "Desks"):
-        self.desks, self.lock, self.records = desks, threading.RLock(), None
+        self.desks, self.lock, self.records, self.room = desks, threading.RLock(), None, None
         self.restart()
 
     def restart(self):
@@ -47,6 +48,9 @@ class Desk:
             self.district = District(self.desks.meko or LocalMeko(), self.records, DATA["hospitals"], self.desks.model, replay=replay)
             if self.desks.meko:
                 self.district.packs.ids = self.desks.packs  # the same datapacks for everyone, so look them up once
+            elif self.desks.rooms:
+                self.room = None
+                self.desks.rooms.prepare()
             self.next = 0
             self.day = 0
             self.reads = 0
@@ -55,9 +59,19 @@ class Desk:
         if len(self.district.cases) >= MOST_NOTES:
             raise HTTPException(409, "This replay is full. Start again to add more notes.")
         if not self.district.cases:  # not on opening the page, so a visit that plays nothing asks Meko nothing
+            if self.desks.rooms:
+                self.room = self.desks.rooms.get()
+                if self.room:
+                    self.district.move_to(self.room.meko, self.room.packs)
             self.district.teach("guide.md", (ROOT / "data/guide.md").read_bytes())
         self.day = max(self.day, day)
         self.district.admit(hospital, note, self.day, checked)
+
+    @property
+    def memory(self) -> str:
+        """What this replay runs on, or will run on. Empty while a Meko server is being opened for it."""
+        promised = self.desks.rooms.promise() if self.desks.rooms and not self.district.cases else None
+        return self.district.meko.name if promised is None else promised
 
     def leave(self):
         if self.records:
@@ -71,6 +85,8 @@ class Desks:
     def __init__(self, most: int = 50):
         key = os.environ.get("MEKO_API_KEY", "")
         self.meko = MekoCloud(key, os.environ.get("MEKO_MCP_URL") or CLOUD_URL) if key else None
+        room = os.environ.get("ROOM_URL", "")
+        self.rooms = Rooms(room, os.environ.get("ROOM_KEY", "")) if room and not self.meko else None
         self.model = Model.from_env()
         self.records = Records(os.environ.get("DATABASE_URL", ""))
         self.records.stock(DATA["deliveries"])
@@ -79,9 +95,15 @@ class Desks:
 
     def find(self, visitor: str) -> Desk | None:
         with self.lock:
-            if visitor in self.open:
+            desk = self.open.get(visitor)
+            if desk and desk.room and not desk.room.open:  # its memory is gone, so it cannot go on
+                self.open.pop(visitor).leave()
+                return None
+            if desk:
                 self.open.move_to_end(visitor)
-            return self.open.get(visitor)
+        if desk and desk.room:
+            self.rooms.keep(desk.room)
+        return desk
 
     def new(self) -> tuple[str, Desk]:
         visitor, desk, gone = secrets.token_urlsafe(18), Desk(self), []
@@ -134,7 +156,7 @@ def state(desk: Desk, viewer: str) -> dict:
         "day": desk.day, "lastDay": DATA["last_day"], "nextDay": upcoming, "hospitals": d.hospitals, "viewer": viewer, "cases": cases,
         "visits": visits, "alarms": alarms, "families": families, "shops": DATA["shops"], "aloneDay": alone(signals), "patients": len(d.cases),
         "signs": {k: s["name"] for k, s in SIGNS.items()}, "words": {s["name"]: {"ask": s["ask"], "warn": s["warn"]} for s in SIGNS.values()}, "medicines": MEDICINES,
-        "memory": d.meko.name, "records": d.records.kind, "model": d.model.name if d.model else "", "usage": d.usage, "refused": len(d.refusals), "calls": calls,
+        "memory": desk.memory, "records": d.records.kind, "model": d.model.name if d.model else "", "usage": d.usage, "refused": len(d.refusals), "calls": calls,
     }
 
 
@@ -187,7 +209,7 @@ def mine(request: Request) -> Desk:
     """The visitor's own desk, remembered by a cookie that says nothing about them."""
     desk = request.app.state.desks.find(request.cookies.get("replay", ""))
     if desk is None:
-        raise HTTPException(410, "Your replay was put away after a long break. This is a new one.")
+        raise HTTPException(410, "Your replay was put away after a long time. This is a new one.")
     return desk
 
 
@@ -229,7 +251,7 @@ def create_app() -> FastAPI:
 
     @app.get("/api/health")
     def health():
-        return {"ok": True, "memory": desks.meko.name if desks.meko else LocalMeko.name}
+        return {"ok": True, "memory": desks.meko.name if desks.meko else "Meko, opened for each visit" if desks.rooms else LocalMeko.name}
 
     @app.get("/api/state")
     def read(desk: MyDeskOrNew, viewer_name: str = DOCTOR):

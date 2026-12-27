@@ -37,9 +37,13 @@ export async function wake(path, slow) {
   }
 }
 
-/** What this copy runs on. The public one uses the stand-in, so it also shows the way to the real thing. */
+/** Said while the first patient of a replay waits for its memory. */
+export const OPENING = "Starting a Meko server for this replay. It takes a few seconds.";
+
+/** What this replay runs on. If that is the stand-in, it also shows the way to the real thing. */
 export const runsOn = (view) => {
   const real = view.memory === "Meko";
-  return [`Memory: ${view.memory}${real ? "" : " that follows the same rules, so this copy needs no key"}. Exact counts: ${view.records}. Notes read by ${view.model ? `${view.model} and rules` : "rules, no model is set up"}. `,
-    real ? "" : el("a", { href: "https://github.com/prayag-1771/second-case/blob/main/docs/how-it-uses-meko.md" }, "See it on a real Meko server")];
+  const memory = real ? "a real Meko server" : view.memory ? `${view.memory} that follows the same rules` : "a real Meko server, starting now";
+  return [`Memory: ${memory}. Exact counts: ${view.records}. Notes read by ${view.model ? `${view.model} and rules` : "rules, no model is set up"}. `,
+    real || !view.memory ? "" : el("a", { href: "https://github.com/prayag-1771/second-case/blob/main/docs/how-it-uses-meko.md" }, "See it on a real Meko server")];
 };

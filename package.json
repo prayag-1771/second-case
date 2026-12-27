@@ -12,6 +12,7 @@
     "watch": "node ui/build.mjs --watch"
   },
   "devDependencies": {
+    "@vercel/sandbox": "5.4.1",
     "esbuild": "0.28.2"
   },
   "dependencies": {
