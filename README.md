@@ -108,7 +108,15 @@ python -m second_case.app
 
 Open http://127.0.0.1:8200/ for the replay, which starts by itself, or http://127.0.0.1:8200/desk/ to use the desk. "Fill in 8 days" on the desk brings you straight to the first alarm. Every visitor gets their own district, shared by both pages. With no settings, it runs on a small stand-in for Meko that follows the same rules, so you can try it at once.
 
-The public copy keeps its pages on Vercel (`ui/vercel.json`) and its server on Render's free plan. That server is too small for Meko, so the public copy uses the stand-in. It also sleeps when nobody visits, so the first visit after a quiet time can wait up to a minute.
+**The public copy runs on a real Meko server.** Its pages are on Vercel and its server is on Render's free plan, which is too slow for Meko. So when somebody visits, the server has a room opened (`room/`):
+
+1. A small machine starts on Vercel from a prepared picture: Meko installed, the five datapacks made, the guide known. That takes about five seconds.
+2. Its only door takes calls that carry the room's own key. The machine cannot reach the internet, so nothing a visitor writes can leave it.
+3. Everybody who plays at that time shares the room, and each replay keeps its own mark. The room closes about ten minutes after the last use, or after 44 minutes at most, and all of its memory is gone.
+
+If no room can be had, the replay runs on the stand-in and the page says so. Render's server sleeps when nobody visits, so the first visit after a quiet time can wait up to a minute.
+
+To run such a copy yourself, link a Vercel project, make the picture with `room/make.mjs`, and publish with `ui/publish.mjs`. Each file says what it needs. Then set `ROOM_URL` and `ROOM_KEY` for the server.
 
 **With Meko.** Copy `.env.example` to `.env`, then either:
 
@@ -123,7 +131,7 @@ The public copy keeps its pages on Vercel (`ui/vercel.json`) and its server on R
 python -m pytest tests
 ```
 
-30 tests. One plays the whole story on a real Meko server, and is skipped if none is set.
+37 tests. One plays the whole story on a real Meko server, and is skipped if none is set.
 
 **To change the page.** Its source is in `ui/` and the built page is in `web/`, so you need Node 22 only for this: `npm install`, then `npm run build`. The district is drawn with three.js. If the browser cannot draw it, the timeline takes its place, and with reduced motion switched on nothing moves.
 

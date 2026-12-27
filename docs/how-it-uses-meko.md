@@ -1,6 +1,6 @@
 # How Second Case uses Meko
 
-This page follows one alarm from a doctor's note to a letter. The quotes are from a run on a real Meko server (v1.20261215.0, on our own computer). All people, hospitals and medicines are invented.
+This page follows one alarm from a doctor's note to a letter. The quotes are from a run on a real Meko server (v1.20261215.0, on our own computer). The public copy runs on the same version, in a room that is opened for its visitors (see `room/`). All people, hospitals and medicines are invented.
 
 ```mermaid
 flowchart LR
