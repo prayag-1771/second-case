@@ -1,6 +1,6 @@
 # How Second Case uses Meko
 
-This page follows one alarm from a doctor's note to a letter. The quotes are from a run on a real Meko server (v1.20261215.0, on our own computer). The public copy runs on the same version, in a room that is opened for its visitors (see `room/`). All people, hospitals and medicines are invented.
+This page follows one alarm from a doctor's note to a letter. The quotes are from runs on a real Meko server, on our own computer and on Meko's cloud. All people, hospitals and medicines are invented.
 
 ```mermaid
 flowchart LR
@@ -50,11 +50,17 @@ The watcher searches the shared memory (`context_search`) and writes its step do
 **Day 8, Devli Health Centre.** The note has the sign but no medicine: the mother does not remember the name. The medicine checker asks the nurse to look at the bottle. The answer is Zukovin, batch ZK207. The watcher compares:
 
 > **Second case. 2 patients at 2 hospitals took Zukovin. A doctor must check.**
-> The same sign after the same medicine at two hospitals that do not share notes is unlikely to be chance.
+> The same sign after the same medicine at two hospitals that do not share notes. If the medicine had nothing to do with it, this would happen about once in 75 times.
 > Counted: Devli Health Centre day 8, Civil Hospital day 4.
 > Left out: Asha Children's Clinic day 5, took Brompira.
 
-Then it asks the shared guide what helps (`knowledgebase_search`) and shows the passage to the doctor, who sees at once which test to ask for. The guide is the WHO alert on contaminated syrups, uploaded once (`knowledgebase_upload_document`).
+**Could it be chance?** Before the watcher calls, it asks every hospital how many of its patients took each medicine, ill or well. Each signal sharer answers in one conversation, with sealed numbers and nothing else (`conversation_add_message`, read back with `conversation_get`):
+
+> Day 8: hospital civil saw 220 patients who took a medicine on the list: Brompira 38, Febzano 82, Kolvanta 11, Tuvelix DX 74, Zukovin 15.
+
+Together, 44 of 646 patients took Zukovin, and so did 2 of the 3 who fell ill. By chance alone that happens about once in 75 times.
+
+If that were likely, the watcher would write down why it does not call, and weigh the next case again. Then it asks the shared guide what helps (`knowledgebase_search`) and shows the passage to the doctor, who sees at once which test to ask for. The guide is the WHO alert on contaminated syrups, uploaded once (`knowledgebase_upload_document`).
 
 **Who else was given it?** At once, the note reader of every hospital searches its own old notes (`memory_search`). Sanjeevani's agent finds a note of day 7: "5y F. Khansi, Zukovin se aaram hai. Peshab theek. Follow up not needed." The child had no sign, so no signal had been sent. The hospital sees the case number and calls the family. To the district goes only a signed count, in a conversation that hospitals can write to and not read:
 
@@ -76,6 +82,8 @@ So the trail also shows how long an alarm was left alone, and who ended that.
 
 > Confirmed: almost no urine after Zukovin, batch ZK207. 2 patients at 2 hospitals by day 8. One new case is enough to call a doctor.
 
+**The laboratory answers.** When the doctor enters the result, the lesson is promoted again with it. A harmful liquid makes one case enough for the maker's other medicines too. If nothing harmful was found, the watcher takes the lesson back.
+
 **The shops count.** The watcher writes each count into the same trail:
 
 > Neem Medical was sent 48: 17 on the shelf, 0 brought back, 31 still out.
@@ -85,6 +93,10 @@ So the trail also shows how long an alarm was left alone, and who ended that.
 > **One case is enough: doctors have already confirmed Zukovin. A doctor must check now.**
 
 If the doctor had turned the alarm down, the lesson would say so, and the watcher would wait for a third hospital.
+
+**Day 24, Sanjeevani Hospital.** A patient has the same sign after Kolvanta, a medicine that has never been part of an alarm. The shared knowledge says who makes it:
+
+> **One case is enough: Kolvanta comes from the same maker as Zukovin, which doctors have confirmed. A doctor must check now.**
 
 **If a signal is changed on the way.** Each hospital signs its signals with its own key. The watcher checks every seal and ignores a signal that does not fit, and writes that into the trail. "Change the medicine on the way" on the front page tries it on the real signal of day 4.
 
@@ -99,21 +111,25 @@ If the doctor had turned the alarm down, the lesson would say so, and the watche
 
 Exact counting still uses SQL. Search finds what is similar, and SQL makes sure no case is missed. Each cloud datapack has its own Postgres database for this.
 
-## What we measured
+## The memory finds out what it does not know
 
-On a real Meko server with 300 signals and 20 questions:
+Meko scores every answer it gives from its knowledge. `eval/cloud_run.py --learn` uses that loop on Meko's cloud:
 
-| | |
-|---|---|
-| Results that match the sign and medicine asked about | 200 of 200 |
-| Text the watcher reads per question | about 292 tokens, instead of 8,635 for all signals |
-| Time per search | about 0.17 seconds |
+1. The watcher asks questions about past poisonings. Four get a weak answer.
+2. Meko's self-learning lists them (`selflearning_query_log`).
+3. One document about past outbreaks is filed ([data/past-outbreaks.md](../data/past-outbreaks.md), with its sources).
+4. Meko asks the same questions again (`selflearning_verify`). All four went from low to mid, for example from 0.37 to 0.63.
 
-`python eval/search_quality.py` repeats it.
+So the list of weak questions tells a health office which guide is missing. The code is in `second_case/learning.py`.
 
-The 24 days on a real server, with one alarm confirmed on the way, one family called twice and four shops counted: 125 calls in 12 seconds, typically 51 ms a call, and one refused. `python eval/real_run.py` repeats it and writes [data/real_run.json](../data/real_run.json). `tests/test_real_meko.py` checks the same story step by step.
+## Exact counts in SQL
 
-## What is not tested yet
+Search finds what is similar, and SQL makes sure that no case is missed. The app keeps signals, counts and bottles in Postgres if `DATABASE_URL` is set, and in SQLite if not. The same queries gave the same answers on a plain Postgres 16. We could not try the Postgres database inside a Meko cloud datapack, because the cloud offered our key no database tools.
 
-- Meko cloud. Token tracking and the datapack's own Postgres exist only there.
-- The Postgres code gives the same answers as SQLite on a plain Postgres 16.
+## What we learned about Meko's cloud
+
+- It writes conversation turns in the background. So the watcher waits until every hospital's number has arrived before it adds them up.
+- `context_search` answered from memories and left the shared knowledge out. So the watcher also asks `knowledgebase_search` for what doctors have settled.
+- A promoted lesson cannot be deleted. A newer lesson that says "Cleared:" overrules it.
+
+All measurements are in [results.md](results.md).

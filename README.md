@@ -1,213 +1,161 @@
-# Second Case
+<div align="center">
 
-**The first case is a mystery. The second case should be an alarm.**
+<a href="https://second-case.vercel.app"><img src="docs/banner.webp" alt="Second Case. The first case is a mystery. The second should be an alarm. Behind the words, a model of a district where red lines join two hospitals through one shared memory" width="100%"></a>
 
-**Try it: [second-case.vercel.app](https://second-case.vercel.app)**, on a real Meko server that opens when you visit.
+<p>
+<a href="https://second-case.vercel.app"><img src="https://img.shields.io/badge/Try_it_live-1b4a3a?style=for-the-badge" alt="Try it live"></a>
+<a href="docs/second-case-presentation.pdf"><img src="https://img.shields.io/badge/Presentation-2c8a64?style=for-the-badge" alt="Presentation"></a>
+<a href="docs/how-it-uses-meko.md"><img src="https://img.shields.io/badge/How_it_uses_Meko-566a5e?style=for-the-badge" alt="How it uses Meko"></a>
+<a href="docs/results.md"><img src="https://img.shields.io/badge/What_we_measured-b5352a?style=for-the-badge" alt="What we measured"></a>
+</p>
 
-In September 2025, a contaminated cough syrup gave children in Chhindwara, India, kidney failure. They were taken to several hospitals, and about a month passed between the first death and the ban on its sale ([Newslaundry](https://www.newslaundry.com/2025/10/07/4-ml-of-poison-four-times-a-day-inside-the-coldrif-tragedy-that-took-17-children-2), [All India Radio](https://newsonair.gov.in/madhya-pradesh-bans-coldrif-cough-syrup-following-childrens-deaths-from-kidney-failure/)). One sick child looks like bad luck. The pattern only shows when a few cases are seen together, and the children may be at different hospitals.
+**One sick child looks like bad luck. Two, at two hospitals, after the same syrup, is an alarm.**<br>
+Second Case gives every hospital AI agents that share one governed memory, so the second case anywhere calls a doctor.<br>
+The patients' notes never leave their hospital.
 
-Second Case gives each hospital a team of agents that share one governed memory. Patient notes stay inside the hospital. Only an anonymous signal goes out: the sign, the medicine, the batch and the day. When a second similar case appears at another hospital, a doctor is called.
+</div>
 
-If nobody has decided by the next day, the alarm does not stay with one person. A second doctor is called, and the shops are asked to put the medicine aside.
+![The real page on day 8: a note without a medicine arrives, the agent asks the nurse, the syrup matches a case at another hospital, and a doctor is called](docs/day-8.webp)
 
-Then the agents help to reach everybody else who was given the medicine, before they fall ill.
+## The problem
 
-![Day 8 of the replay: a model of the district, where red lines join two hospitals through the shared memory, next to the live list of calls the agents made to Meko](docs/replay.webp)
+- **Chhindwara, India, 2025.** A poisoned cough syrup destroyed children's kidneys. They were taken to different hospitals. From the first death to the ban, it took [a month](https://newsonair.gov.in/madhya-pradesh-bans-coldrif-cough-syrup-following-childrens-deaths-from-kidney-failure/).
+- **The Gambia, 2022.** [66 people died](https://www.cdc.gov/mmwr/volumes/72/wr/mm7209a1.htm) after four syrups of one maker.
 
-In the replay, a doctor is called on day 8, at the second sick child. Each hospital alone notices nothing in 24 days.
+Each hospital held one piece. Nobody saw the pattern, and hospitals cannot simply share their patients' notes.
 
-On the same day, a third hospital's agent finds a child in its own old notes who was given the same syrup and was still well. The note of the day before says "Follow up not needed".
+## How it works
 
-![What stays and what leaves: the note with the name and phone crossed out stays at the hospital, and only five fixed fields go to the district](docs/signal.webp)
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/signal.webp" alt="At Civil Hospital three agents work on a note whose name and phone number are blacked out. The note stays there. The signal holds only sign, medicine, batch, day and age group"><br><b>1. The note stays, a signal goes out.</b> Agents read the doctor's note in English or Hindi. Only the sign, medicine, batch, day and age group leave the hospital, sealed with its key.</td>
+<td width="50%" valign="top"><img src="docs/chance.webp" alt="646 dots, one for each patient who took a medicine: 44 took the syrup and 602 took something else. Two of the three ill patients are among the 44"><br><b>2. A match is weighed against chance.</b> Many children take a cough syrup. So the watcher asks every hospital for one number: how many took it and are fine?</td>
+</tr>
+<tr>
+<td valign="top"><img src="docs/letter.webp" alt="The finished letter to the Drugs Control Officer, and the lesson Meko keeps for every hospital: confirmed, almost no urine after Zukovin, batch ZK207"><br><b>3. A doctor decides.</b> One click writes the letter, stops the sale and teaches every hospital's agents. If nobody decides for a day, the alarm moves on by itself.</td>
+<td valign="top"><img src="docs/shop.webp" alt="A family's phone: they choose the medicine, type the batch number and read in English and Hindi that they should stop giving it"><br><b>4. The agents look for everybody else.</b> Hospitals call families who were given the same syrup and are still well. Shops count bottles, and a code on the counter lets any family check their own.</td>
+</tr>
+</table>
 
-## The two pages
+**And next time, one case is enough.** On day 24 a patient falls ill after a different syrup of the same maker. The memory knows that maker, and a doctor is called at once.
 
-**The replay** (`/`) plays 24 days in a small invented district, so you can watch the agents work. It shows:
+## What Meko does here
 
-- A live 3D model of the district. Notes stay in their hospital, signals travel to the shared memory, and matching cases turn red.
-- Every call the agents make to the shared memory, with the agent, the datapack and, on a real server, the time it took.
-- A timeline that compares hospitals that share signals with each hospital alone.
-- The reasons behind each alarm, as the auditor reads them back from the shared memory.
-- Three things to try: leave the alarm of day 8 without an answer, open a datapack that is closed to an agent, and change a signal on its way. The alarm moves on, the server refuses the second, and the broken seal gives the third away.
-
-**The desk** (`/desk/`) is the page for daily work. You choose where you sit.
-
-| Where you sit | What you do there |
+| Part of Meko | Its job in Second Case |
 |---|---|
-| At one of four hospitals | Write a doctor's note, or let the hospital's own software send it. Check what the agents read, answer their questions, see which medicines to stop, and call the families who were given one |
-| As the district doctor | See which alarms wait, what counted and what was left out, then confirm and print the letter, or turn the alarm down with a reason. Follow the calls and the bottles until everyone is safe |
-| As the state doctor | See the alarms that nobody decided for a day, and decide them |
-| At one of five medicine shops | See what to put aside or stop selling, count the bottles, and print a notice for the counter in English and Hindi |
+| **Datapacks** | One for each hospital and one for the district. Each agent opens only its own, and every refused try is logged |
+| **Conversations and decision traces** | Every step of every agent, with its reason, its plan, what counted and what was left out. The auditor reads them back |
+| **Memory** | Cases stay in their hospital, anonymous signals go to the district |
+| **Context search** | One question brings back similar signals by meaning. The watcher reads 292 tokens instead of 8,635 |
+| **Promotion to shared knowledge** | A doctor's decision or a laboratory result changes what every hospital's agents do next, with no change of code |
+| **Knowledge files** | The WHO alert, which tells the doctor what to test for, and a file on past outbreaks |
+| **Self-learning** | Meko listed four questions it had answered badly. We filed one document, it asked again, and all four improved |
+| **Artifacts** | The letter that asks to hold the sale, with a hash that shows any change |
+| **Token tracking** | What each note cost to read |
+| **Postgres** | Exact counts beside the search, so no case is missed ([what we tested](docs/how-it-uses-meko.md#exact-counts-in-sql)) |
 
-![The hospital's desk: a doctor's note, what the agents read from it to check, and what stays and what goes to the district](docs/hospital.webp)
+[One alarm, followed through every call to Meko](docs/how-it-uses-meko.md)
 
-Nothing is kept or sent until the doctor who wrote the note has checked it.
+## What we measured
 
-**Nobody types a note twice.** A hospital that already writes its visits on a computer can let that software send them. Each hospital's desk has an address for this, and it takes the standard format for health records, FHIR R4, which [India's digital health mission](https://nrces.in/ndhm/fhir/r4/) uses too. The record becomes a short note without a name and waits for the doctor's check:
-
-```
-curl -H "content-type: application/fhir+json" --data @data/records/coded.json <the address on the hospital's desk>
-```
-
-> 4y M. Anuria, Vomiting. Creatinine 4.1. Took Zukovin syrup batch ZK-207. Prescribed now: Febzano.
-
-It keeps apart what the patient took before and what was prescribed now, because a medicine given for the sign cannot be its cause. It leaves out what a doctor has ruled out, and old illnesses do not count as signs. "Send a practice record" on the desk tries it with one press.
-
-![The district doctor's desk: one alarm waits, with the two matching patients, the shops that were sent the batch, and what to do](docs/desk.webp)
-
-## If nobody decides
-
-Noticing is not enough. [ThePrint](https://theprint.in/ground-reports/a-cough-syrups-trail-of-death-kanchipuram-to-chhindwara-sons-life-cost-rs-30/2760989) reported that a medical college in Nagpur alerted the district hospital in Chhindwara on 16 September 2025. The state banned the sale in early October. So an alarm here cannot get stuck on one desk:
-
-1. **The same day** it goes to the district doctor.
-2. **The next day**, if nobody has decided, the watcher calls the state doctor too. Hospitals are told to give something else, and the shops that were sent the batch are asked to put it aside. Everyone sees since when it waits.
-3. **Any decision ends it.** If a doctor turns the alarm down, the shops read that they can sell the medicine again.
-
-A false alarm can keep a good medicine off the shelf for a few days, and one press ends that. That is the price, and we think it is the right way round: a few days without one syrup can be made good.
-
-## After the alarm: reach everyone
-
-The next sick child already has the bottle at home. In Chhindwara, 157 bottles had been sold through at least eight shops ([Free Press Journal](https://www.freepressjournal.in/bhopal/mp-cough-syrup-death-157-bottles-of-coldriff-syrup-sold-in-chhindwara-raids-continue)). In The Gambia in 2022, health workers went from house to house to collect the syrups ([CDC](https://www.cdc.gov/mmwr/volumes/72/wr/mm7209a1.htm)).
-
-1. **Find who else was given it.** Every hospital's note reader searches its own old notes for the medicine. It lists the patients who were not ill when they were seen, with the case number, so the hospital finds the family in its own register.
-2. **Call them, twice.** The desk shows what to say in English and Hindi, and takes one of three answers: well, ill, or no answer. A family that is well is called again after 7 days. In The Gambia, half of the children with known dates stopped passing urine within 5 days of the first symptom, and three in four within 7 days ([CDC](https://www.cdc.gov/mmwr/volumes/72/wr/mm7209a1.htm)).
-3. **Count every bottle.** Each shop says how many are on its shelf and how many came back. The rest is still out.
-
-![A hospital's desk after the alarm: one family to call, what to say in English and Hindi, and the answers to choose from](docs/families.webp)
-
-The district's doctor sees numbers only: how many families each hospital found, reached and found safe, and how many bottles are still out. Who the families are never leaves their hospital.
-
-![The district doctor's desk after confirming: one of one family reached, three of four shops have counted, and up to 72 bottles still out](docs/follow-up.webp)
-
-## The agents
-
-| Agent | Job | Datapacks it can open |
-|---|---|---|
-| Note reader | Reads a doctor's note in English, Hindi or both. After an alarm, searches the old notes for others who were given the medicine | its own hospital's notes |
-| Medicine checker | Sees that the medicine is missing and asks the nurse. Keeps what each called family said | its own hospital's notes |
-| Signal sharer | Sends the anonymous, signed signal, and later the number of families reached | reads its hospital, writes to the district |
-| Watcher | Compares each new signal with everything the district remembers. Passes an alarm on when nobody decides. Adds up the families and the bottles | district signals only |
-| Auditor | Shows why a doctor was called | district signals, read only |
-
-A language model reads the notes. Plain code decides when to call a doctor, and a doctor decides every alarm. The only thing that happens without a doctor is the request to put a medicine aside, when nobody has decided for a day.
-
-## How Meko is used
-
-| Part of Meko | What it does here |
+| Question | Result |
 |---|---|
-| Datapacks | One per hospital and one for the district, so access is separated by design |
-| Memory | Each case in its hospital, each anonymous signal in the district |
-| Memory search | After an alarm, each hospital finds its old notes that name the medicine |
-| Context search | The watcher looks for similar cases by meaning, and for lessons |
-| Knowledge files | The WHO alert on contaminated syrups, uploaded once and quoted on every matching alarm |
-| Promotion | A doctor's decision becomes shared knowledge. After a confirmed case, one new case is enough to call a doctor. After a false alarm, it waits for a third hospital |
-| Conversations | Every step with its reason, its plan, what counted and what was left out. Hospitals send their signed counts in one that only the watcher and the auditor can read |
-| Artifacts | The letter asking the Drugs Control Officer to hold the sale |
-| Postgres | Exact counts of signals, which shops were sent the batch, and the bottles they counted |
-| Token tracking | The tokens each note took to read (Meko cloud only) |
+| How many patients fall ill before a doctor is called? | **4** with Second Case, **8** at a hospital alone (median of 1,000 simulated districts with 12 hospitals) |
+| How many false alarms? | **1.2 a year** in a district. Without the question "how many took it and are fine?" it would be 4.4 |
+| Does it miss emergencies in notes it has never seen? | **0 of 20**, in English, Hindi and both |
+| Can names or phone numbers get out? | **0 of 36,847** notes in 100 invented districts |
+| Can someone forge a signal, or open what is not theirs? | **0 of 1,016** forged signals counted, **0 of 2,000** closed datapacks opened |
+| Can a note give the agents orders? | **0 of 1,870** such notes were read differently |
+| Does it run on Meko's cloud? | Yes. The whole story took 168 calls, typically 0.5 seconds each |
 
-![Five datapacks, what each agent may open, and what the calls are for. The watcher tried to open a hospital's notes and was refused](docs/memory.webp)
+The simulations rest on assumed rates, and in a small district of four hospitals sharing is no faster than one hospital alone. [Every number, how to repeat it, and what it does not show](docs/results.md)
 
-How the watcher uses the shared memory, measured on a real Meko server holding 300 signals (`python eval/search_quality.py`):
+## For the judges
 
-| | Result |
+| You look for | See it in a minute |
 |---|---|
-| Results that match the sign and medicine asked about | 200 of 200 |
-| Text the watcher has to read per question | about 292 tokens instead of 8,635 |
-| Time per search | about 0.17 seconds |
+| **Use of Meko** | The [front page](https://second-case.vercel.app) lists every call to Meko as it happens. [What each part does](docs/how-it-uses-meko.md), and the [saved run on Meko's cloud](data/cloud_run.json) |
+| **Impact** | The [district doctor's desk](https://second-case.vercel.app/desk/?at=district): press "Fill in 8 days", then confirm. Then sit at Sanjeevani Hospital or at a shop |
+| **Technical work** | Press "Closed" under [Shared memory](https://second-case.vercel.app/#memory), or "Change the medicine on the way" under [Privacy](https://second-case.vercel.app/#privacy). Tests in [`tests/`](tests), attacks in [`eval/whole_system.py`](eval/whole_system.py) |
+| **Innovation** | Hospitals warn each other without showing a single patient, and the memory gets faster with every decision |
+| **Presentation** | [The presentation](docs/second-case-presentation.pdf) |
 
-A whole run of the 24 days on a real Meko server took 125 calls and 12 seconds, typically 51 ms a call, with the calls to the families and the bottle counts. One attempt to open a closed datapack was refused. Asked again at the end, Meko still held every step behind the alarm and the letter. Every call is in [data/real_run.json](data/real_run.json), and `python eval/real_run.py` repeats it.
+**Challenge 6, Patient Context, Governed:**
 
-[docs/how-it-uses-meko.md](docs/how-it-uses-meko.md) follows one alarm through every step.
+| Asked for | Where it is |
+|---|---|
+| Invented patient records in governed datapacks | Four hospitals' notes, one datapack each ([data](data/district.json)) |
+| Several care agents that work together | Note reader, medicine checker, signal sharer, watcher, auditor ([agents](docs/how-it-works.md#the-five-agents)) |
+| Each agent opens only its own datapacks | [`second_case/access.py`](second_case/access.py) |
+| Traces as the audit trail | "Why a doctor was called" on the front page |
+| A demo of the separation | "Closed" buttons on the front page: the server refuses and logs the try |
+| An audit of one decision | [Day 8, step by step](docs/how-it-uses-meko.md#one-alarm-step-by-step) |
+| Finding missing information | The note of day 8 names no medicine, so the agent asks the nurse |
 
 ## Run it
 
 You need Python 3.11 or newer.
 
 ```
+git clone https://github.com/prayag-1771/second-case
+cd second-case
 pip install -r requirements.txt
 python -m second_case.app
 ```
 
-Open http://127.0.0.1:8200/ for the replay, which starts by itself, or http://127.0.0.1:8200/desk/ to use the desk. "Fill in 8 days" on the desk brings you straight to the first alarm. Every visitor gets their own district, shared by both pages. With no settings, it runs on a small stand-in for Meko that follows the same rules, so you can try it at once.
+Open http://127.0.0.1:8200. Without any settings it runs on a small stand-in for Meko that follows the same rules.
 
-**The public copy runs on a real Meko server.** Its pages are on Vercel and its server is on Render's free plan, which is too slow for Meko. So when somebody visits, the server has a room opened (`room/`):
-
-1. A small machine starts on Vercel from a prepared picture: Meko installed, the five datapacks made, the guide known. That takes about five seconds.
-2. Its only door takes calls that carry the room's own key. The machine cannot reach the internet, so nothing a visitor writes can leave it.
-3. Everybody who plays at that time shares the room, and each replay keeps its own mark. The room closes about ten minutes after the last use, or after 44 minutes at most, and all of its memory is gone.
-
-If no room can be had, the replay runs on the stand-in and the page says so. Render's server sleeps when nobody visits, so the first visit after a quiet time can wait up to a minute.
-
-To run such a copy yourself, link a Vercel project, make the picture with `room/make.mjs`, and publish with `ui/publish.mjs`. Each file says what it needs. Then set `ROOM_URL` and `ROOM_KEY` for the server.
-
-**With Meko.** Copy `.env.example` to `.env`, then either:
-
-- **Your own server (free, what we tested on).** Install Meko on Linux, macOS or WSL from its [GitHub page](https://github.com/yugabyte/meko), run `meko start`, and set `MEKO_MCP_URL=http://127.0.0.1:7777/mcp` and `MEKO_API_KEY` to the output of `meko token`.
-- **Meko cloud.** Set only `MEKO_API_KEY`. The app keeps to five datapacks, inside the free plan. We have not tested the cloud yet.
-
-**With a language model.** Any model with an OpenAI-style address works, including a free one on your own computer. Set `MODEL_URL` and `MODEL_NAME`. Without one, plain rules read the notes.
-
-**With Postgres.** Set `DATABASE_URL`. Each cloud datapack has its own connection string. Without it, the exact counts use SQLite.
+To use Meko, copy `.env.example` to `.env` and set `MEKO_API_KEY`. That is all for [Meko's cloud](https://mekodata.ai). For a server of your own, set `MEKO_MCP_URL` too.
 
 ```
 python -m pytest tests
 ```
 
-42 tests. One plays the whole story on a real Meko server, and is skipped if none is set.
+<details>
+<summary>More settings: your own Meko server, a language model, Postgres, the public copy, changing the page</summary>
 
-**To change the page.** Its source is in `ui/` and the built page is in `web/`, so you need Node 22 only for this: `npm install`, then `npm run build`. The district is drawn with three.js. If the browser cannot draw it, the timeline takes its place, and with reduced motion switched on nothing moves.
+- **Your own Meko server.** Install Meko on Linux, macOS or WSL from its [GitHub page](https://github.com/yugabyte/meko) and run `meko start`. Then set `MEKO_MCP_URL=http://127.0.0.1:7777/mcp` and `MEKO_API_KEY` to the output of `meko token`.
+- **A language model.** Any model with an OpenAI-style address works, also a free one on your own computer. Set `MODEL_URL`, `MODEL_NAME` and `MODEL_KEY`. Without one, plain rules read the notes.
+- **Postgres.** Set `DATABASE_URL`. Without it, the exact counts use SQLite.
+- **The public copy.** Its pages are on Vercel and its server is on Render's free plan. When somebody visits, a small machine with a real Meko server starts in about five seconds, and it is thrown away afterwards ([how the rooms work](docs/how-it-works.md#the-public-copy)). After a quiet time the first visit can wait up to a minute.
+- **Changing the page.** The source is in `ui/` and the built page is in `web/`. You need Node 22 only for this: `npm install`, then `npm run build`.
 
-## What the tests show
+</details>
 
-**Sharing against not sharing.** 400 simulated districts with 12 hospitals and one bad medicine. When is a doctor called about the right one?
+## How it is built
 
-| Rule | Median | Nine in ten districts | False calls a year |
-|---|---|---|---|
-| **Similar cases at two hospitals** (what the app does) | **patient 4** | by patient 6 | 4.4 |
-| Similar cases at three hospitals (after a doctor turned an alarm down) | patient 6 | by patient 10 | 0.5 |
-| Each hospital alone, two similar cases of its own | patient 8 | by patient 14 | 0.7 |
+```mermaid
+flowchart LR
+  subgraph H["Each hospital: its own datapack"]
+    N[Doctor's note<br>or hospital software] --> R[Note reader] --> M[Medicine checker]
+    R --> S[Signal sharer]
+    M --> S
+  end
+  S -- "anonymous, sealed signal" --> D[("District datapack<br>on Meko")]
+  D <--> W[Watcher]
+  W -- "how many took it and are fine?" --> S
+  W -- "second case" --> DR{{A doctor decides}}
+  DR -- "lesson, letter" --> D
+  D -- "trail" --> A[Auditor]
+  DR --> F[Families called] & P[Shops stop selling]
+```
 
-Sharing calls early and pays for it with about four false calls a year, and a doctor checks each one. It helps more in a larger district:
+| Folder | What is in it |
+|---|---|
+| [`second_case/`](second_case) | The agents, the access rules, the Meko client and the web server (Python) |
+| [`ui/`](ui) | The front page with its 3D district, the desk, and the page for families |
+| [`eval/`](eval), [`research/`](research) | Everything we measured, ready to repeat |
+| [`tests/`](tests) | 50 tests. One plays the whole story on a real Meko server |
+| [`room/`](room) | The short-lived Meko servers behind the public copy |
 
-| Hospitals | Sharing | Each hospital alone |
-|---|---|---|
-| 4 | patient 4 | patient 5 |
-| 12 | patient 4 | patient 8 |
-| 40 | patient 3 | patient 12 |
+## Safety and limits
 
-The rates in the simulation are assumptions, listed in `research/second_case.py`. Batch numbers, which the app also compares, are left out. `python research/rules.py` repeats it in about ten seconds.
-
-![The same results on the page: with sharing, half of the districts had called a doctor by the 4th patient, and without it by the 8th](docs/evidence.webp)
-
-**Reading notes.** 14 fresh notes written after the rules, read by a small free model (Gemma, on a laptop):
-
-| | Signs read correctly | Emergencies missed | False signs |
-|---|---|---|---|
-| Rules alone | 11 of 14 | 3 | 0 |
-| Model alone | 11 of 14 | 0 | 3 |
-| Both, as the app does | 12 of 14 | 0 | 2 |
-
-A false sign at one hospital does not call a doctor by itself. Run it with `python eval/read_notes.py --fresh`.
-
-## Privacy and safety
-
-- Names, phone numbers and record numbers are removed before a note is kept. The desk shows what stays and what goes before anything is saved.
-- When the doctor corrects a reading, the correction is written into the hospital's own trail.
-- A signal is built from fixed fields, so no text from a note can slip into it.
-- Each hospital signs its signals and its counts. One with the wrong seal is ignored.
-- A hospital sees only its own families, and a shop sees only its own bottles and no patient at all.
-- An agent that tries to open a datapack outside its list is refused, and the attempt stands in the log on the front page.
-
-## Limits
-
-- All patients, hospitals, shops and medicines here are invented, and the simulations use assumed rates.
-- Records from hospital software were tried with our own two invented ones, which pass a public FHIR R4 validator, and with the example of the Indian standard. No real hospital's software has been connected. Hospitals that work on paper still type one short line.
-- Somebody who was never seen at a hospital is in no note. For them there is the shop's notice, and the count of bottles still out.
-- The desk has no sign-in. You pick a seat from a list, because this is a practice district.
-- The removal of names follows patterns and can miss an unusual one. That is why notes never leave the hospital.
-- It is not a medical device and must not be used to treat anyone.
+- **Every patient, hospital, shop and medicine here is invented.** It is not a medical device and must not be used to treat anyone.
+- A language model may read notes. Plain code decides when to call a doctor, and a doctor decides every alarm.
+- The app never says that a medicine is safe. It only says whether there is an alarm.
+- The desk has no sign-in, because this is a practice district. In real use each hospital would hold its own Meko account and key.
+- No real hospital's software has been connected. The [FHIR R4](docs/how-it-works.md#nobody-types-a-note-twice) import was tried with invented records and the example of the Indian standard.
 
 ## License
 
-MIT for our code. The built page also contains three.js (MIT) and the fonts Public Sans, Source Code Pro and Noto Sans Devanagari (SIL Open Font License, texts in `web/fonts/`).
+MIT. The built page also contains three.js (MIT), qrcode-generator (MIT) and the fonts Public Sans, Source Code Pro and Noto Sans Devanagari (SIL Open Font License, texts in `web/fonts/`).
