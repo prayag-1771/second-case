@@ -79,12 +79,14 @@ These numbers are for the rules alone, which is also how the public link works. 
 
 **Self-learning on Meko's cloud.** We asked questions that the shared knowledge could not answer well. Meko listed them as weak, we filed one document about past outbreaks ([data/past-outbreaks.md](../data/past-outbreaks.md)), and Meko asked them again. The scores are Meko's own:
 
-| Question | Before | After |
-|---|---|---|
-| Which test shows that a syrup is contaminated? | 0.37, low | 0.63, mid |
-| How many families can still name the maker of the medicine? | 0.34, low | 0.58, mid |
-| Were several syrups of one maker contaminated in an earlier outbreak? | 0.39, low | 0.57, mid |
-| How many days does a child have after the urine stops? | 0.43, low | 0.55, mid |
+| Question | Before | First version of the document | Clearer version |
+|---|---|---|---|
+| Which test shows that a syrup is contaminated? | 0.37, low | 0.63, mid | **0.82, high** |
+| How many families can still name the maker of the medicine? | 0.34, low | 0.58, mid | **0.62, mid** |
+| Were several syrups of one maker contaminated in an earlier outbreak? | 0.39, low | 0.57, mid | **0.74, mid** |
+| How many days does a child have after the urine stops? | 0.43, low | 0.55, mid | **0.69, mid** |
+
+The first version had long titles, web addresses in every section and nothing of its own about the laboratory test. The second gives each fact a short section and puts the sources at the end. A score says how well the memory's best passage fits the question. It is not a share of right answers, and no alarm depends on it.
 
 ## What this does not show
 

@@ -118,7 +118,7 @@ Meko scores every answer it gives from its knowledge. `eval/cloud_run.py --learn
 1. The watcher asks questions about past poisonings. Four get a weak answer.
 2. Meko's self-learning lists them (`selflearning_query_log`).
 3. One document about past outbreaks is filed ([data/past-outbreaks.md](../data/past-outbreaks.md), with its sources).
-4. Meko asks the same questions again (`selflearning_verify`). All four went from low to mid, for example from 0.37 to 0.63.
+4. Meko asks the same questions again (`selflearning_verify`). All four improved, for example from 0.37 to 0.82.
 
 So the list of weak questions tells a health office which guide is missing. The code is in `second_case/learning.py`.
 

@@ -1,6 +1,6 @@
 {
  "learning": {
-  "on": "2026-12-30",
+  "on": "2026-12-31",
   "document": "data/past-outbreaks.md",
   "weak_searches": 12,
   "questions": [
@@ -11,10 +11,14 @@
      0.37
     ],
     "after": [
+     "high",
+     0.82
+    ],
+    "outcome": "improved",
+    "first_version": [
      "mid",
      0.63
-    ],
-    "outcome": "improved"
+    ]
    },
    {
     "question": "How many families can still name the maker of the medicine?",
@@ -24,9 +28,13 @@
     ],
     "after": [
      "mid",
-     0.58
+     0.62
     ],
-    "outcome": "improved"
+    "outcome": "improved",
+    "first_version": [
+     "mid",
+     0.58
+    ]
    },
    {
     "question": "Were several syrups of one maker contaminated in an earlier outbreak?",
@@ -36,9 +44,13 @@
     ],
     "after": [
      "mid",
-     0.57
+     0.74
     ],
-    "outcome": "improved"
+    "outcome": "improved",
+    "first_version": [
+     "mid",
+     0.57
+    ]
    },
    {
     "question": "How many days does a child have after the urine stops?",
@@ -48,9 +60,13 @@
     ],
     "after": [
      "mid",
-     0.55
+     0.69
     ],
-    "outcome": "improved"
+    "outcome": "improved",
+    "first_version": [
+     "mid",
+     0.55
+    ]
    }
   ]
  },

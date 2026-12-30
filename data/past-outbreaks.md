@@ -1,19 +1,23 @@
-# What earlier poisonings with contaminated syrups teach
+# Contaminated syrups in earlier outbreaks
 
-## How long a family has
+## Days a child has after the urine stops
 
-In The Gambia in 2022, half of the children who died did so within about 6 days after they stopped passing urine. A child who passes no urine after a syrup needs a hospital the same day. What helps: act on the first sign, do not wait for a second one, and take the bottle along.
+A child has only a few days after the urine stops. In The Gambia in 2022, half of the children who died did so within about 6 days after they stopped passing urine. A child who passes no urine after a syrup needs a hospital the same day.
 
-Source: CDC, Morbidity and Mortality Weekly Report, 3 March 2023, https://www.cdc.gov/mmwr/volumes/72/wr/mm7209a1.htm
+## Several syrups of one maker were contaminated
 
-## Other medicines from the same maker
+In the outbreak in The Gambia in 2022, the laboratory found four contaminated syrups, and all four came from one maker. When one syrup is confirmed, test every syrup of the same maker and look for patients who took any of them.
 
-In The Gambia in 2022, the laboratory found diethylene glycol in four different products of one maker: a fever medicine, two cough syrups and a cold syrup. What helps: when one syrup is confirmed, test every syrup of the same maker, and look for patients who took any of them.
+## Families who can still name the maker of the medicine
 
-Source: WHO Medical Product Alert N°6/2022, 5 October 2022, https://www.who.int/news/item/05-10-2022-medical-product-alert-n-6-2022-substandard-(contaminated)-paediatric-medicines
+About half of the families can still name the maker. In The Gambia in 2022, 14 of 26 families who were asked could name the maker of at least one medicine. Ask for the bottle early, photograph the label, and do not let the family throw it away.
 
-## How many bottles families can still show
+## The test that shows a contaminated syrup
 
-In The Gambia in 2022, 14 of 26 families who were asked could name the maker of at least one medicine. What helps: ask for the bottle early, photograph the label, and do not let the family throw it away.
+A laboratory test for diethylene glycol and ethylene glycol shows whether a syrup is contaminated. Send the bottle or a sample to the laboratory and write down the batch number.
 
-Source: CDC, Morbidity and Mortality Weekly Report, 3 March 2023, https://www.cdc.gov/mmwr/volumes/72/wr/mm7209a1.htm
+## Sources
+
+- CDC, Morbidity and Mortality Weekly Report, 3 March 2023: https://www.cdc.gov/mmwr/volumes/72/wr/mm7209a1.htm
+- WHO Medical Product Alert N°6/2022, 5 October 2022: https://www.who.int/news/item/05-10-2022-medical-product-alert-n-6-2022-substandard-(contaminated)-paediatric-medicines
+- WHO Medical Product Alert N°5/2025, 13 October 2025: https://www.who.int/news/item/13-10-2025-medical-product-alert-n-5-2025--substandard-(contaminated)-oral-liquid-medicines
