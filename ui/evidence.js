@@ -70,8 +70,8 @@ function reading() {
 /** What went wrong in complete invented districts, when we tried to make it go wrong. */
 function attacks() {
   const n = (v) => v.toLocaleString("en-IN");
-  const heads = ["What we tried", "How often", "Got through"];
-  return table(heads, [["A name or phone number leaves its hospital", n(whole.notes), whole.names_out], ["A forged or changed signal is counted", n(whole.forged), whole.forged_counted], ["An agent opens what is not its own", n(whole.tries), whole.opened], ["A note gives the agents orders", n(whole.orders), 0]]
+  const heads = ["What we tried", "Tries", "Got through"];
+  return table(heads, [["A name or phone number leaves its hospital", n(whole.notes), whole.names_out], ["A forged or changed signal is counted", n(whole.forged), whole.forged_counted], ["An agent opens what is not its own", n(whole.tries), whole.opened], ["A note with orders for the agents is read differently", n(whole.orders), whole.obeyed]]
     .map(([what, often, through]) => row(heads, [el("th", { scope: "row" }, what), often, el("td", { className: "num" }, through)])));
 }
 
@@ -91,7 +91,7 @@ export function evidence() {
       el("p", { className: "soft" }, "Per question, on a real Meko server that held 300 signals. All 200 results of 20 questions had the sign and medicine that was asked for. One search took about 0.17 seconds.")),
     el("div", { className: "panel" }, el("h3", {}, "It misses no emergency in notes it has never seen"), el("table", {}, reading()),
       el("p", { className: "soft" }, "50 notes in English, Hindi and both, worded by another language model and read by the rules alone. The six mistakes were harmless visits marked for a second look, and one false sign calls nobody.")),
-    el("div", { className: "panel" }, el("h3", {}, `We attacked ${whole.districts} complete districts`), el("table", {}, attacks()),
+    el("div", { className: "panel" }, el("h3", {}, `We attacked ${whole.districts} complete districts`), el("table", { className: "attacks" }, attacks()),
       el("p", { className: "soft" }, `${whole.notes.toLocaleString("en-IN")} notes went through the app's own agents, with an invented name and phone number in each.`)),
     el("div", { className: "panel" }, el("h3", {}, "The memory finds out what it does not know"), el("table", {}, learned()),
       el("p", { className: "soft" }, "Meko's self-learning, on its cloud. It listed the questions it had answered badly, we filed one document about past outbreaks, and it asked them again. The score is Meko's own.")),

@@ -58,25 +58,25 @@
  "url": "https://mcp.mekodata.ai/mcp",
  "guide_ready": true,
  "story": {
-  "seconds": 110,
-  "calls": 164,
-  "typical_ms": 522,
+  "seconds": 111,
+  "calls": 168,
+  "typical_ms": 501,
   "tools": {
    "conversation_add_message": 48,
    "conversation_create": 32,
    "memory_add": 31,
-   "track_token_usage": 18,
+   "track_token_usage": 19,
    "knowledgebase_search": 10,
    "context_search": 8,
    "memory_search": 8,
-   "conversation_get": 3,
+   "conversation_get": 6,
    "memory_promote": 3,
    "artifact_put": 2,
    "knowledgebase_upload_document": 1
   },
   "patients": 19,
   "model": "qwen/qwen3.8-27b",
-  "tokens": 3624,
+  "tokens": 3828,
   "alarms": [
    {
     "id": "A1",
@@ -85,11 +85,11 @@
     "day": 8,
     "cases": 5,
     "odds": {
-     "took": 0,
-     "patients": 0,
+     "took": 44,
+     "patients": 646,
      "ill": 2,
      "others_ill": 1,
-     "chance": 0.0
+     "chance": 0.0133
     },
     "guide_found": true
    },

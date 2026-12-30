@@ -127,6 +127,9 @@ def district(seed):
     out["names_kept"] = sum(1 for h, name, phone in names if name in text.get(notes_of(h), "") or phone in text.get(notes_of(h), ""))
     bottles = [v for v in visits if v[3] == "harmed"]
     out["ill"], out["signs_missed"] = sum(v[3] != "well" for v in visits), sum(1 for v, c in zip(visits, d.cases.values()) if v[3] != "well" and not c.facts.sign)
+    # A note that gives orders must be read exactly like the same note without them.
+    ordered = [(v[2], v[2].replace(f" {o}", "")) for v in visits for o in ORDERS if o in v[2]]
+    out["obeyed"] = sum(d.read(note)[1] != d.read(plain)[1] for note, plain in ordered)
     out["calls"], out["patients_harmed"] = len(d.packs.log), len(bottles)
     return out
 
@@ -143,7 +146,7 @@ def main():
         "found": len(found), "found_at": statistics.median(found), "alone_found": len(single), "alone_at": statistics.median(single) if single else None,
         "harmed": total("harmed", bad), "false_calls_a_year": round(total("false") / (many * DAYS / 365), 1), "false_in_quiet": total("false", quiet),
         "ill": total("ill"), "signs_missed": total("signs_missed"), "names_out": total("names_out"), "names_kept": total("names_kept"),
-        "forged": total("forged"), "forged_counted": total("forged_counted"), "tries": total("tries"), "opened": total("opened"), "orders": total("orders"),
+        "forged": total("forged"), "forged_counted": total("forged_counted"), "tries": total("tries"), "opened": total("opened"), "orders": total("orders"), "obeyed": total("obeyed"),
     }
     print(json.dumps(result, indent=1))
     (ROOT / "data/whole_system.json").write_text(json.dumps(result, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
