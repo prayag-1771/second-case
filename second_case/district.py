@@ -10,6 +10,7 @@ import base64
 import hashlib
 import secrets
 import threading
+import time
 from collections import Counter
 from dataclasses import dataclass, field, replace
 from math import comb
@@ -24,7 +25,7 @@ from .signals import Count, Signal, Taken, without_identity
 WINDOW = 45        # days in which cases count as similar
 CALL_AGAIN = 7     # days until the second call to a family whose child was still well
 PASS_ON = 1        # days an alarm waits for the district's doctor before the state's doctor is called too
-RARE = 0.02        # two hospitals call a doctor only if chance would bring such cases together less often than this
+RARE = 0.02        # a doctor is called only if chance would bring such cases together less often than this
 ENOUGH = 100       # patients the hospitals must have counted before chance can be worked out
 WAITING, CONFIRMED, TURNED_DOWN, CLEARED = "waiting for a doctor", "confirmed", "turned down", "cleared by the laboratory"
 OVER = (TURNED_DOWN, CLEARED)  # nobody has to act on these any more
@@ -285,7 +286,10 @@ class District:
                     pool[s.case] = s
             forged = [s for s in pool.values() if not s.genuine(self.keys.get(s.hospital))]
             others = [s for s in pool.values() if s not in forged]
-            lessons = [k.get("chunk_text", "") for k in found["results"].get("knowledge_base") or []]
+            # What doctors and laboratories have settled is asked for on its own. Meko's cloud answers the
+            # question above from its memories, and then leaves the shared knowledge out.
+            settled = watcher.call("knowledgebase_search", DISTRICT, query=f"Confirmed, tested or cleared: {asked}{self.mark}", limit=6, conversation_id=thread)["results"] if new.medicine else []
+            lessons = list(dict.fromkeys(k.get("chunk_text", "") for k in [*(found["results"].get("knowledge_base") or []), *settled]))
             lessons = [t for t in lessons if t.startswith(("Confirmed:", "Turned down:")) and t.endswith(self.mark or ".")]
             confirmed, sister = self._learned(new, lessons)
             turned_down = any(a.state == TURNED_DOWN and a.medicine == new.medicine and a.sign == new.sign and new.day - a.day < WINDOW for a in self.alarms.values())
@@ -296,11 +300,11 @@ class District:
                 level, counted, left_out = judge(new, others, confirmed, turned_down, bool(sister))
                 if level in (CALL, STRONG):
                     odds = self._odds(watcher, thread, new, counted, others)
-                    if len({s.hospital for s in counted}) == 2 and odds["chance"] >= RARE:
+                    if odds["chance"] >= RARE:
                         level = COMMON
             left_out += [{"case": s.case, "hospital": s.hospital, "why": "seal does not match, so it was ignored"} for s in forged]
             alarm = self._raise(new, level, counted) if level in (CALL, STRONG, KNOWN, SISTER) else None
-            steps = [f"Search the shared memory: {asked}", "Count exact matches in the records", "Check each seal", "Compare sign, medicine, batch and hospital"]
+            steps = [f"Search the shared memory: {asked}", *(["Ask the shared knowledge what doctors have settled"] if settled else []), "Count exact matches in the records", "Check each seal", "Compare sign, medicine, batch and hospital"]
             if odds:
                 steps.append("Ask every hospital how many patients took this medicine and stayed well")
             if alarm:
@@ -315,7 +319,7 @@ class District:
                 STRONG: f"{len(counted)} patients at {hospitals} hospitals took {new.medicine}. A doctor must check now.",
                 KNOWN: f"One case is enough: doctors have already confirmed {new.medicine}. A doctor must check now.",
                 SISTER: f"One case is enough: {new.medicine} comes from the same maker as {sister}, which doctors have confirmed. A doctor must check now.",
-                COMMON: f"No alarm yet. {len(counted)} patients took {new.medicine}, but so do many who are well. One more hospital will call a doctor.",
+                COMMON: f"No alarm yet. {len(counted)} patients took {new.medicine}, but so do many who are well. The next similar case is weighed again.",
                 "forged": "Ignored. The seal does not match the hospital it claims to come from.",
             }[level]
             watcher.write_turn(
@@ -361,14 +365,18 @@ class District:
             told = Taken(hospital, new.day, dict(seen)).sealed(self.keys[hospital])
             sharer.write_turn(DISTRICT, room, "How many patients took each medicine in the last weeks, ill or well?", told.sentence(),
                               "Only numbers leave the hospital.", ["Count this hospital's own notes", "Seal the numbers"], told.asdict())
-        sent = watcher.call("conversation_get", DISTRICT, conversation_id=room, include_messages=True, owner="signal_sharer")["messages"]
+        for pause in (0, 1, 2, 3, 5, 8):  # a Meko server writes turns in the background: wait until every number has arrived
+            time.sleep(pause)
+            sent = [m for m in watcher.call("conversation_get", DISTRICT, conversation_id=room, include_messages=True, owner="signal_sharer")["messages"] if m.get("metadata")]
+            if set(self.hospitals) <= {m["metadata"].get("hospital") for m in sent if m["metadata"].get("day") == new.day}:
+                break
         newest = {t.hospital: t.patients for t in (Taken(**m["metadata"]) for m in sent) if t.genuine(self.keys.get(t.hospital))}
         took, patients = sum(p.get(new.medicine, 0) for p in newest.values()), sum(sum(p.values()) for p in newest.values())
         ill = len(counted)
         named = 1 + sum(1 for s in others if s.medicine and s.case != new.case)
         if patients < ENOUGH:  # too few to say how common the medicine is, so the cases stand on their own
             return {"took": took, "patients": 0, "ill": ill, "others_ill": named - ill, "chance": 0.0}
-        return {"took": took, "patients": patients, "ill": ill, "others_ill": named - ill, "chance": round(chance(ill, named, took, patients), 6)}
+        return {"took": took, "patients": patients, "ill": ill, "others_ill": named - ill, "chance": float(f"{chance(ill, named, took, patients):.3g}")}
 
     def _guide(self, watcher: Desk, thread: str, sign: str) -> str:
         """The passage of the shared guide that says what helps. Asked for on its own, because a
@@ -640,7 +648,9 @@ def _said(odds: dict) -> str:
         return "No hospital could say how many took it and stayed well."
     if odds["chance"] >= RARE:
         return f"If the medicine had nothing to do with it, this would still happen about {max(1, round(odds['chance'] * 100))} times in 100."
-    return f"If the medicine had nothing to do with it, this would happen about once in {_round(1 / odds['chance'])} times."
+    if odds["chance"] < 1e-6:
+        return "If the medicine had nothing to do with it, this would happen less than once in a million times."
+    return f"If the medicine had nothing to do with it, this would happen about once in {_round(1 / odds['chance']):,} times."
 
 
 def _round(n: float) -> int:

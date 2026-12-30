@@ -1,0 +1,116 @@
+{
+ "learning": {
+  "on": "2026-12-30",
+  "document": "data/past-outbreaks.md",
+  "weak_searches": 12,
+  "questions": [
+   {
+    "question": "Which test shows that a syrup is contaminated?",
+    "before": [
+     "low",
+     0.37
+    ],
+    "after": [
+     "mid",
+     0.63
+    ],
+    "outcome": "improved"
+   },
+   {
+    "question": "How many families can still name the maker of the medicine?",
+    "before": [
+     "low",
+     0.34
+    ],
+    "after": [
+     "mid",
+     0.58
+    ],
+    "outcome": "improved"
+   },
+   {
+    "question": "Were several syrups of one maker contaminated in an earlier outbreak?",
+    "before": [
+     "low",
+     0.39
+    ],
+    "after": [
+     "mid",
+     0.57
+    ],
+    "outcome": "improved"
+   },
+   {
+    "question": "How many days does a child have after the urine stops?",
+    "before": [
+     "low",
+     0.43
+    ],
+    "after": [
+     "mid",
+     0.55
+    ],
+    "outcome": "improved"
+   }
+  ]
+ },
+ "on": "2026-12-30",
+ "url": "https://mcp.mekodata.ai/mcp",
+ "guide_ready": true,
+ "story": {
+  "seconds": 110,
+  "calls": 164,
+  "typical_ms": 522,
+  "tools": {
+   "conversation_add_message": 48,
+   "conversation_create": 32,
+   "memory_add": 31,
+   "track_token_usage": 18,
+   "knowledgebase_search": 10,
+   "context_search": 8,
+   "memory_search": 8,
+   "conversation_get": 3,
+   "memory_promote": 3,
+   "artifact_put": 2,
+   "knowledgebase_upload_document": 1
+  },
+  "patients": 19,
+  "model": "qwen/qwen3.8-27b",
+  "tokens": 3624,
+  "alarms": [
+   {
+    "id": "A1",
+    "medicine": "Zukovin",
+    "level": "known pattern",
+    "day": 8,
+    "cases": 5,
+    "odds": {
+     "took": 0,
+     "patients": 0,
+     "ill": 2,
+     "others_ill": 1,
+     "chance": 0.0
+    },
+    "guide_found": true
+   },
+   {
+    "id": "A2",
+    "medicine": "Kolvanta",
+    "level": "same maker",
+    "day": 24,
+    "cases": 1,
+    "odds": {},
+    "guide_found": true
+   }
+  ],
+  "refused": "watcher may not read hospital-asha",
+  "datapacks": {
+   "district-signals": "55b77acd-0bb4-4ae8-8fb1-a84a7224f48f",
+   "hospital-asha": "30dfad46-25b8-447d-8251-6db666f5e327",
+   "hospital-civil": "20f3ff46-cc74-430c-92f4-0f204e79d89e",
+   "hospital-devli": "b69ac4d9-8307-4745-a43b-423145ba5f2a",
+   "hospital-sanj": "76d2b561-a7f3-4943-a119-3044a17a7f06"
+  },
+  "trail_steps": 8
+ }
+}

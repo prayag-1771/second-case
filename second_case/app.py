@@ -479,7 +479,7 @@ def create_app() -> FastAPI:
     @app.get("/api/access")
     def access():
         packs = [{"id": notes_of(h), "name": f"{n}: notes"} for h, n in DATA["hospitals"].items()] + [{"id": DISTRICT, "name": "District signals"}]
-        return {"packs": packs, "agents": {a: {k: sorted(v) for k, v in r.items()} for a, r in RULES.items()}}
+        return {"packs": packs, "medicines": MEDICINES, "agents": {a: {k: sorted(v) for k, v in r.items()} for a, r in RULES.items()}}
 
     @app.post("/api/access/try")
     def try_access(desk: MyDesk, body: Try):

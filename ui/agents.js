@@ -27,4 +27,6 @@ export const USES = {
   conversation_get: "Reads the trail back for the doctor",
   artifact_put: "Keeps the letter, with a hash that shows if it was changed",
   track_token_usage: "Counts the tokens each note took to read (Meko cloud only)",
+  selflearning_query_log: "Finds the questions the memory answered badly (Meko cloud only)",
+  selflearning_verify: "Asks them again after a document was added (Meko cloud only)",
 };

@@ -21,7 +21,7 @@ from second_case.district import RARE, WINDOW, chance  # noqa: E402
 
 DISTRICTS, YEARS, DAYS = 1000, 1000, 300
 SIZES = (4, 12, 40)
-# name: (hospitals needed, similar patients needed at one of them, whether chance is weighed at two hospitals)
+# name: (hospitals needed, similar patients needed at one of them, whether chance is weighed)
 RULES = {"app": (2, 1, True), "shared2": (2, 1, False), "shared3": (3, 1, False), "alone2": (1, 2, False)}
 
 
@@ -35,7 +35,7 @@ def calls(ill, took, hospitals, alike, weigh):
         at = [h for _, h, m in recent if m == medicine]
         if len(set(at)) < hospitals or max(map(at.count, set(at))) < alike or quiet.get(medicine, -999) >= day - WINDOW:
             continue
-        if weigh and len(set(at)) == 2 and chance(len(at), len(recent), int(took[medicine]), int(took.sum())) >= RARE:
+        if weigh and chance(len(at), len(recent), int(took[medicine]), int(took.sum())) >= RARE:
             continue
         made.append((day, medicine))
         quiet[medicine] = day

@@ -4,7 +4,7 @@ import coded from "../../data/records/coded.json";
 import inWords from "../../data/records/in-words.json";
 import { api, EMPTY, OPENING, runsOn, wake } from "../api.js";
 import { calling, comparison } from "../compare.js";
-import { $, el, many, product, row, status, table, upper } from "../dom.js";
+import { $, el, many, over, product, row, status, table, upper } from "../dom.js";
 import { crossed, inked } from "../ink.js";
 import { Timeline } from "../timeline.js";
 import { families, familySays, followUp, others, progress } from "./reach.js";
@@ -104,7 +104,7 @@ function hospital() {
     say(`Case ${family.case}: ${familySays(view.families.find((f) => f.alarm === family.alarm && f.case === family.case))[1].replace(/^./, (l) => l.toLowerCase())}`);
   }));
   arrived();
-  const held = view.alarms.filter((a) => a.state !== "turned down").reverse();
+  const held = view.alarms.filter((a) => !over(a)).reverse();
   $("held").replaceChildren(...(held.length ? held.map(hold) : [el("p", {}, "None now. When a doctor confirms an alarm, the medicine is listed here.")]));
   ours();
 }
@@ -146,7 +146,7 @@ function ours() {
     const alarm = alarmOf(c.id);
     const family = view.families.find((f) => f.case === c.id);
     return family ? status(...familySays(family)) : !c.serious ? status("", "Kept here") : !c.medicine ? status("ask", "Signal sent, medicine missing") : !alarm ? status("sent", "Signal sent, no match yet")
-      : alarm.state === "turned down" ? status("", "Matched, then turned down by the doctor") : status("alarm", alarm.state === WAITING ? "Matches others, a doctor is checking" : "Matches a confirmed alarm");
+      : over(alarm) ? status("", alarm.lab ? "Matched, then the laboratory found it clean" : "Matched, then turned down by the doctor") : status("alarm", alarm.state === WAITING ? "Matches others, a doctor is checking" : "Matches a confirmed alarm");
   };
   const rows = view.cases.filter((c) => c.mine && (!find || `day ${c.day} ${c.sign} ${c.medicine} ${c.batch} ${c.note}`.toLowerCase().includes(find) || c.id.toLowerCase() === find)).sort((a, b) => b.day - a.day)
     .flatMap((c) => [row(heads, [c.day, patient(c), c.sign ? upper(c.sign) : "None", c.medicine || "Not named", c.batch, says(c)]), el("tr", { className: "more" }, el("td"), el("td", { colSpan: 5 }, "Case ", el("code", {}, c.id), ": ", c.note))]);
@@ -287,7 +287,7 @@ function outcome(id) {
   if (alarm.state === "confirmed") {
     return [`${saved} This matches a confirmed alarm: stop giving ${product(alarm)}.`, toDoctor(alarm)];
   }
-  return [`${saved} ${alarm.cases.length > 1 ? `${many(alarm.cases.length, "patient")} at ${many(alarm.hospitals, "hospital")} now match` : "This pattern was confirmed before, so one case is enough"}. The district doctor is called.`, toDoctor(alarm)];
+  return [`${saved} ${alarm.cases.length > 1 ? `${many(alarm.cases.length, "patient")} at ${many(alarm.hospitals, "hospital")} now match` : alarm.level === "same maker" ? "It comes from the same maker as a confirmed medicine, so one case is enough" : "This pattern was confirmed before, so one case is enough"}. The district doctor is called.`, toDoctor(alarm)];
 }
 
 // A doctor who decides --------------------------------------------------------------------
@@ -312,7 +312,7 @@ function doctor() {
 function detail() {
   const box = $("alarm");
   const a = view.alarms.find((x) => x.id === chosen);
-  const key = a ? JSON.stringify([seat, a.id, a.state, a.passed && a.waited, a.cases, a.reach, a.shops]) : seat;
+  const key = a ? JSON.stringify([seat, a.id, a.state, a.lab, a.passed && a.waited, a.cases, a.reach, a.shops]) : seat;
   if (box.dataset.key === key) {
     return;
   }
@@ -327,7 +327,7 @@ function detail() {
     el("div", { className: a.state === WAITING ? "top waits" : "top" }, el("h2", { id: "alarm-title", tabIndex: -1 }, product(a)),
       el("p", {}, `${upper(a.sign)} in ${many(a.cases.length, "patient")} at ${many(a.hospitals, "hospital")}${matched.length > 1 ? `, from day ${matched[0].day} to day ${matched.at(-1).day}` : ""}.`)),
     a.state === "confirmed" ? followUp(view, a, goTo) : "",
-    el("div", { className: "evidence" }, el("h3", {}, "Why you were called"), why),
+    el("div", { className: "evidence" }, el("h3", {}, "Why you were called"), why, odds(a)),
     el("div", {}, decision(a), a.letter ? letter(a) : ""),
     el("div", {}, guide(a, "h3"), a.state === "confirmed" ? "" : [shops(a), a.state === WAITING ? others(view, a, goTo) : ""]));
   const fill = (steps) => { trails.set(key, steps); why.replaceChildren(...reasons(steps)); };
@@ -349,10 +349,38 @@ function reasons(steps) {
       before.length ? el("ul", { className: "earlier" }, before.map((s) => el("li", {}, el("b", {}, `Day ${s.metadata.day}: `), s.output))) : "")];
 }
 
+/** Who took the medicine and stayed well. Two bars and one sentence. */
+function odds(a) {
+  if (!a.odds) {
+    return a.level === "same maker" ? el("p", { className: "maker" }, `${a.maker} also makes a medicine you have confirmed. In past poisonings, several syrups of one maker were contaminated at the same time.`) : "";
+  }
+  const { took, patients, ill, othersIll, words } = a.odds;
+  const [here, there] = [ill / took, othersIll / Math.max(1, patients - took)];
+  const bar = (text, n, of, share, className) => el("div", { className: `odds-row ${className}` }, el("span", {}, text), el("i", { "--share": Math.max(0.004, share / Math.max(here, there)) }), el("b", {}, `${n} ill of ${of}`));
+  return el("div", { className: "odds" }, el("h4", {}, "Could this be chance?"), bar(`Took ${a.medicine}`, ill, took, here, "with"), bar("Took another medicine", othersIll, patients - took, there, "without"),
+    el("p", {}, `${words} All ${Object.keys(view.hospitals).length} hospitals sent only numbers.`));
+}
+
+function laboratory(a) {
+  if (a.lab === "harmful") {
+    return el("section", { className: "decide done" }, el("h3", {}, "The laboratory found a harmful liquid"), el("p", {}, `Entered on day ${a.labDay}. ${a.sisters.length ? `${a.maker} also makes ${a.sisters.join(" and ")}: have it tested too. One patient with the same sign after it now calls you.` : ""}`));
+  }
+  const enter = async (harmful) => {
+    show(await api(at(`/alarms/${a.id}/laboratory`), { harmful }));
+    say(harmful ? "Saved. Every hospital's agents know the result now." : `Saved. The alarm is over, the shops can sell ${product(a)} again, and one case is no longer enough to call you.`);
+    $("alarm-title").focus();
+  };
+  return el("section", { className: "decide" }, el("h3", {}, "What did the laboratory find?"), el("p", {}, `Enter the result when it comes.${a.sisters.length ? ` The letter also asks for a test of ${a.sisters.join(" and ")}, from the same maker, ${a.maker}.` : ""}`),
+    el("div", { className: "row" }, el("button", { type: "button", onclick: () => act(() => enter(true)) }, "A harmful liquid"), el("button", { type: "button", onclick: () => act(() => enter(false)) }, "Nothing harmful")));
+}
+
 function decision(a) {
   const who = a.decidedBy === DOCTORS[seat] ? "You" : a.decidedBy;
   if (a.state === "confirmed") {
-    return el("section", { className: "decide done" }, el("h3", {}, `${who} confirmed this`), el("p", {}, `Every hospital's desk now says to stop giving ${product(a)}. One new case is enough to call you again.`));
+    return [el("section", { className: "decide done" }, el("h3", {}, `${who} confirmed this`), el("p", {}, `Every hospital's desk now says to stop giving ${product(a)}. One new case is enough to call you again.`)), laboratory(a)];
+  }
+  if (a.lab === "clean") {
+    return el("section", { className: "decide done" }, el("h3", {}, "The laboratory found nothing harmful"), el("p", {}, `Entered on day ${a.labDay}. The alarm is over and the shops can sell it again. The agents took back what they had learned from it.`));
   }
   if (a.state !== WAITING) {
     return el("section", { className: "decide done" }, el("h3", {}, `${who} turned this down`), el("p", {}, `${a.why ? `Reason: ${a.why.replace(/[.\s]+$/, "")}. ` : ""}${a.passed ? "The shops are told that they can sell it again. " : ""}It takes a third hospital to call you about this medicine again.`));
@@ -402,7 +430,7 @@ function signals() {
   const heads = ["Case", "Day", "Hospital", "Patient", "Serious sign", "Medicine", "Batch", "Result"];
   const says = (c) => {
     const alarm = alarmOf(c.id);
-    return !c.medicine ? status("ask", "Medicine missing, the hospital was asked") : alarm ? status(alarm.state === "turned down" ? "" : "alarm", `Counted in the ${alarm.medicine} alarm`) : status("sent", "No match yet");
+    return !c.medicine ? status("ask", "Medicine missing, the hospital was asked") : alarm ? status(over(alarm) ? "" : "alarm", `Counted in the ${alarm.medicine} alarm`) : status("sent", "No match yet");
   };
   const rows = view.cases.filter((c) => !find || `day ${c.day} ${c.id} ${name(c.hospital)} ${c.sign} ${c.medicine} ${c.batch}`.toLowerCase().includes(find)).sort((a, b) => b.day - a.day)
     .map((c) => row(heads, [el("td", {}, el("code", {}, c.id)), c.day, name(c.hospital), patient(c), upper(c.sign), c.medicine || "Not known", c.batch, says(c)], c.id === picked ? "picked" : ""));

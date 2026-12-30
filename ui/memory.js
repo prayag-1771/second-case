@@ -33,6 +33,6 @@ export function access({ agents }, view, refused, attempt) {
 /** Every kind of call, what it is for, and how often it was made in this replay. */
 export function uses(view) {
   const heads = ["Operation", "What it does here", "Calls"];
-  const rows = Object.entries(USES).filter(([tool]) => tool !== "track_token_usage" || view.calls.tools[tool]);
+  const rows = Object.entries(USES).filter(([tool]) => !/^(track|selflearning)_/.test(tool) || view.calls.tools[tool]);
   return table(heads, rows.map(([tool, text]) => row(heads, [el("td", {}, el("code", {}, tool.split(/(?<=_)/).flatMap((part) => [part, el("wbr")]))), text, el("td", { className: "num" }, view.calls.tools[tool] || 0)])));
 }

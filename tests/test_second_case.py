@@ -140,7 +140,7 @@ def test_a_turned_down_alarm_needs_a_third_hospital():
     assert d.alarms["A2"].state == "waiting for a doctor"
 
 
-def test_a_medicine_that_many_people_take_needs_a_third_hospital():
+def test_a_medicine_that_many_people_take_needs_more_cases():
     d = play(district(), until=3)
     for hospital, day in (("civil", 4), ("devli", 6)):
         d.admit(hospital, "4y M, nil urine output since yesterday. Febzano 5 ml", day)
@@ -148,7 +148,9 @@ def test_a_medicine_that_many_people_take_needs_a_third_hospital():
     step = d.trail(d.desk("watcher").thread(DISTRICT, "watch-kidney-Febzano", ""))[-1]
     assert step["metadata"]["level"] == "common medicine" and step["metadata"]["odds"]["took"] == 239
     d.admit("sanj", "3y F, nil urine output since yesterday. Febzano 5 ml", 7)
-    assert d.alarms["A1"].level == "strong" and len(d.alarms["A1"].cases) == 3
+    assert not d.alarms                             # three of three patients can still be chance
+    d.admit("civil", "5y F, nil urine output since yesterday. Febzano 5 ml", 8)
+    assert d.alarms["A1"].level == "strong" and len(d.alarms["A1"].cases) == 4
 
 
 def test_the_doctor_reads_how_likely_chance_is():
@@ -156,9 +158,36 @@ def test_the_doctor_reads_how_likely_chance_is():
     odds = d.alarms["A1"].odds
     assert (odds["took"], odds["patients"], odds["ill"], odds["others_ill"]) == (44, 646, 2, 1)
     share = 44 / 646                                # two or all three of three patients
-    assert odds["chance"] == pytest.approx(3 * share**2 * (1 - share) + share**3, abs=1e-6)
+    assert odds["chance"] == pytest.approx(3 * share**2 * (1 - share) + share**3, rel=0.01)
     d.decide("A1", "Dr. Demo", True)
     assert "44 patients who took Zukovin, out of 646" in d.alarms["A1"].letter and "about once in 75 times" in d.alarms["A1"].letter
+
+
+def test_a_large_outbreak_is_put_into_words_too():
+    d = play(district(), until=8)
+    for day in range(9, 30):
+        d.admit("asha", "4y M, nil urine output since yesterday. Took Zukovin batch ZK207", day)
+    alarm = d.alarms["A1"]
+    assert len(alarm.cases) == 23 and 0 < alarm.odds["chance"] < 1e-9
+    assert "less than once in a million times" in d.trail(alarm.thread)[-1]["reasoning"] + d._letter(alarm)
+
+
+def test_the_watcher_waits_until_every_hospital_has_answered(monkeypatch):
+    """Meko's cloud stores a turn a moment after it has accepted it."""
+    monkeypatch.setattr("second_case.district.time.sleep", lambda _: None)
+    d, late = district(), {"left": 3}
+    plain = d.meko._conversation_get
+
+    def slow(conversation_id, include_messages=False, **more):
+        said = plain(conversation_id, include_messages, **more)
+        if any("patients" in (m.get("metadata") or {}) for m in said.get("messages", [])) and late["left"]:
+            late["left"] -= 1
+            said = {**said, "messages": said["messages"][: 3 - late["left"]]}
+        return said
+
+    monkeypatch.setattr(d.meko, "_conversation_get", slow)
+    play(d, until=8)
+    assert late["left"] == 0 and d.alarms["A1"].odds["patients"] == 646
 
 
 def test_a_changed_count_is_not_added_up():

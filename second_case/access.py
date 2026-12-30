@@ -26,7 +26,9 @@ RULES = {
     "watcher": {DISTRICT: {"read", "write"}},
     "auditor": {DISTRICT: {"read"}},
 }
-WRITES = ("add", "create", "put", "promote", "update", "track")
+WRITES = ("add", "create", "put", "promote", "update", "track", "verify")
+NAMELESS = ("selflearning_", "track_")  # tools that take no agent's name, only the conversation
+
 UPLOAD = "knowledgebase_upload_document"
 
 
@@ -92,7 +94,9 @@ class Desk:
         if tool != "conversation_create" and not args.get("conversation_id"):
             args["conversation_id"] = self.standing(pack)
         packs = self.packs
-        return packs.run(self.agent, pack, tool, lambda: packs.meko.call(tool, datapack_id=packs.id(pack), agent_id=owner, **args))
+        if not tool.startswith(NAMELESS):
+            args["agent_id"] = owner
+        return packs.run(self.agent, pack, tool, lambda: packs.meko.call(tool, datapack_id=packs.id(pack), **args))
 
     def _refuse(self, pack: str, use: str, tool: str) -> None:
         self.refusals.append({"agent": self.agent, "pack": pack, "tool": tool})

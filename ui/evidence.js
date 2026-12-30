@@ -1,9 +1,11 @@
 // What we measured. The curve and its table come from research/rules.py, the rest from eval/.
+import cloud from "../data/cloud_run.json";
 import data from "../data/evidence.json";
+import whole from "../data/whole_system.json";
 import { el, row, svg, table } from "./dom.js";
 
 const { districts, hospitals, rules, sizes } = data;
-const [SHARING, ALONE] = [rules.shared2, rules.alone2];
+const [SHARING, ALONE] = [rules.app, rules.alone2];
 const MOST = SHARING.by.length - 1;
 const nth = (n) => `${n}${{ 1: "st", 2: "nd", 3: "rd" }[n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || "th"}`;
 
@@ -49,31 +51,49 @@ function curve(box) {
 
 function price() {
   const heads = ["A doctor is called for", "Half by", "Nine in ten by", "False calls a year"];
-  const lines = [["Similar cases at two hospitals", rules.shared2, "Sharing signals, as the app does"], ["Similar cases at three hospitals", rules.shared3, "Sharing, after a doctor turned the pattern down"], ["Two similar cases at one hospital", rules.alone2, "Each hospital alone"]];
+  const lines = [["Two hospitals, chance weighed", rules.app, "Sharing signals and counts, as the app does"], ["Similar cases at two hospitals", rules.shared2, "Sharing signals only"], ["Two similar cases at one hospital", rules.alone2, "Each hospital alone"]];
   return table(heads, lines.map(([name, r, note], i) => row(heads, [el("th", { scope: "row" }, name, el("small", {}, note)), `patient ${r.median}`, `patient ${r.most}`, el("td", { className: "num" }, r.false.toFixed(1))], i ? "" : "ours")));
 }
 
 function bySize() {
   const heads = ["Hospitals in the district", "Sharing", "Alone"];
-  return table(heads, sizes.map((s) => row(heads, [s.hospitals, `patient ${s.shared2}`, `patient ${s.alone2}`])));
+  return table(heads, sizes.map((s) => row(heads, [s.hospitals, `patient ${s.app}`, `patient ${s.alone2}`])));
 }
 
 const bar = (name, value, share, className) => el("div", { className: `bar ${className}` }, el("span", {}, name), el("b", {}, value), el("i", { "--share": share }));
 
 function reading() {
-  const heads = ["Read by", "Signs right", "Emergencies missed", "False signs"];
-  return table(heads, [["Rules alone", "11 of 14", 3, 0], ["Model alone", "11 of 14", 0, 3], ["Both, as the app does", "12 of 14", 0, 2]].map((line, i) => row(heads, [el("th", { scope: "row" }, line[0]), ...line.slice(1)], i === 2 ? "ours" : "")));
+  const heads = ["Notes the rules had never seen", "Right", "Emergencies missed"];
+  return table(heads, [["Before", "36 of 50", "10 of 20"], ["Now", "44 of 50", "0 of 20"]].map((line, i) => row(heads, [el("th", { scope: "row" }, line[0]), ...line.slice(1)], i ? "ours" : "")));
+}
+
+/** What went wrong in complete invented districts, when we tried to make it go wrong. */
+function attacks() {
+  const n = (v) => v.toLocaleString("en-IN");
+  const heads = ["What we tried", "How often", "Got through"];
+  return table(heads, [["A name or phone number leaves its hospital", n(whole.notes), whole.names_out], ["A forged or changed signal is counted", n(whole.forged), whole.forged_counted], ["An agent opens what is not its own", n(whole.tries), whole.opened], ["A note gives the agents orders", n(whole.orders), 0]]
+    .map(([what, often, through]) => row(heads, [el("th", { scope: "row" }, what), often, el("td", { className: "num" }, through)])));
+}
+
+/** The questions that Meko could not answer, before and after a document was filed. */
+function learned() {
+  const heads = ["Question", "Before", "After"];
+  return table(heads, cloud.learning.questions.map((q) => row(heads, [el("th", { scope: "row" }, q.question), ...[q.before, q.after].map(([band, score]) => `${band}, ${score.toFixed(2)}`)])));
 }
 
 export function evidence() {
   return [
     el("figure", { className: "panel curve" }, el("figcaption", {}, el("h3", {}, "Districts in which a doctor had been called")), curve(el("div", { className: "plot" }))),
     el("div", { className: "panel price" }, el("h3", {}, "What earlier calls cost"), el("table", {}, price()),
-      el("p", { className: "soft" }, "Calling at the second hospital means about four false calls a year in a district, and a doctor checks each one. When a doctor turns a pattern down, the agents wait for a third hospital."),
+      el("p", { className: "soft" }, `The hospitals also say how many patients took the medicine and stayed well. That cuts the false calls from ${rules.shared2.false} to ${rules.app.false} a year, and a doctor checks each one.`),
       el("h3", {}, "The larger the district, the more sharing helps"), el("table", {}, bySize())),
     el("div", { className: "panel" }, el("h3", {}, "The watcher reads 30 times less"), bar("With Meko's search", "292 tokens", 292 / 8635, "sharing"), bar("Reading every signal", "8,635 tokens", 1, "alone"),
       el("p", { className: "soft" }, "Per question, on a real Meko server that held 300 signals. All 200 results of 20 questions had the sign and medicine that was asked for. One search took about 0.17 seconds.")),
-    el("div", { className: "panel" }, el("h3", {}, "Rules and a small model read notes better together"), el("table", {}, reading()),
-      el("p", { className: "soft" }, "14 fresh notes in English and Hindi, read by a free model on a laptop. A false sign at one hospital calls nobody by itself.")),
+    el("div", { className: "panel" }, el("h3", {}, "It misses no emergency in notes it has never seen"), el("table", {}, reading()),
+      el("p", { className: "soft" }, "50 notes in English, Hindi and both, worded by another language model and read by the rules alone. The six mistakes were harmless visits marked for a second look, and one false sign calls nobody.")),
+    el("div", { className: "panel" }, el("h3", {}, `We attacked ${whole.districts} complete districts`), el("table", {}, attacks()),
+      el("p", { className: "soft" }, `${whole.notes.toLocaleString("en-IN")} notes went through the app's own agents, with an invented name and phone number in each.`)),
+    el("div", { className: "panel" }, el("h3", {}, "The memory finds out what it does not know"), el("table", {}, learned()),
+      el("p", { className: "soft" }, "Meko's self-learning, on its cloud. It listed the questions it had answered badly, we filed one document about past outbreaks, and it asked them again. The score is Meko's own.")),
   ];
 }

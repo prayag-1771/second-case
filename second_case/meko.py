@@ -12,6 +12,7 @@ import json
 import math
 import re
 import threading
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -82,6 +83,17 @@ class MekoCloud:
         return reply
 
     def _rpc(self, method: str, params: dict) -> dict:
+        """One question to the server. A question that changes nothing is asked again if the server stumbles."""
+        safe = method != "tools/call" or params["name"].endswith(("_search", "_get", "_status", "_log", "_all"))
+        for wait in (1, 3, None) if safe else (None,):
+            try:
+                return self._once(method, params)
+            except MekoError as error:
+                if wait is None or not re.search(r"answered 50[234]", str(error)):
+                    raise
+                time.sleep(wait)
+
+    def _once(self, method: str, params: dict) -> dict:
         with self.lock:
             self.count += 1
             number = self.count

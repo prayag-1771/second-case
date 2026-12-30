@@ -64,11 +64,19 @@ summary { cursor: pointer; font-weight: 600; padding: 9px 0; } details ol { list
 .shops :is(th, td):last-child { text-align: right; } .helps a { font-weight: 600; }
 .paper { display: grid; gap: .85em; margin: 11px 0 15px; padding: 24px 26px 26px; line-height: 1.45; } .paper .subject { font-weight: 650; } .paper li { padding-left: 1.1em; text-indent: -1.1em; } .paper li::before { content: "– "; }
 
+/* could it be chance, and the laboratory */
+.odds { display: grid; gap: 8px; margin-top: 16px; padding: 14px 17px 15px; border: 1px solid var(--line); border-radius: 7px; background: var(--raised); } .odds h4 { font-size: 16px; } .odds p { max-width: 96ch; }
+.odds-row { display: grid; grid-template-columns: minmax(150px, 205px) minmax(0, 1fr) 112px; align-items: center; gap: 12px; } .odds-row b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.odds-row i { height: 14px; border-radius: 0 4px 4px 0; background: linear-gradient(90deg, var(--bar) calc(var(--share) * 100%), transparent 0); border-left: 2px solid var(--edge); } .with { --bar: var(--alarm); } .without { --bar: var(--mint); }
+.maker { margin-top: 12px; } .decide + .decide { margin-top: 14px; }
+.scan { display: flex; align-items: center; gap: 16px; } .code { display: block; width: 132px; height: 132px; }
+
 footer { display: grid; gap: 4px; padding: 22px var(--gutter) 32px; border-top: 1px solid var(--line); background: var(--night); color: var(--soft); font-size: 15px; } footer a { display: inline-block; padding: 9px 0; margin-right: 22px; }
 
 @media (max-width: 1160px) { .file, .follow { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 940px) { .hospital, .doctor { grid-template-columns: minmax(0, 1fr); } .hospital > .stack { display: contents; } .card.ask { order: -1; } .new { order: 0; } .holds { order: 1; } .ours { order: 2; } .queue ul { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); } .stop { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 720px) {
+  .odds-row { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; } .odds-row i { grid-column: 1 / -1; grid-row: 2; }
   .bar { flex-wrap: wrap; padding-block: 4px 10px; } .seat { order: 3; width: 100%; } .seat span { display: none; } .seat select { width: 100%; }
   .practice { grid-template-columns: auto minmax(0, 1fr); padding-block: 10px; } .practice .row { grid-column: 1 / -1; } .practice .row .plain { margin-left: auto; }
   main { padding-top: 17px; } h1 { font-size: 24px; } .card { padding: 15px 15px 18px; } .hospital, .doctor, .stack { gap: 12px; }

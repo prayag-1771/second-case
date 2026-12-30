@@ -3,7 +3,7 @@
 import { api, EMPTY, OPENING, runsOn, wake } from "./api.js";
 import { AGENTS } from "./agents.js";
 import { trail } from "./compare.js";
-import { $, el, many, product, still } from "./dom.js";
+import { $, el, many, over, product, still } from "./dom.js";
 import { evidence, lead, title } from "./evidence.js";
 import { Log } from "./log.js";
 import { access, packs, uses } from "./memory.js";
@@ -26,7 +26,9 @@ let changed = null; // the server's answer about the signal that was changed on 
 
 const pause = (ms) => new Promise((done) => setTimeout(done, ms * pace));
 const at = (path) => `${path}?viewer_name=${encodeURIComponent(viewer)}`;
-const openAlarm = () => view.alarms.findLast((a) => a.state === WAITING) || view.alarms.at(-1);
+const seen = new Set(); // alarms about another medicine of the maker that the visitor has read about
+/** The alarm that waits, or the one with the most patients. */
+const openAlarm = () => view.alarms.findLast((a) => a.state === WAITING && !seen.has(a.id)) || [...view.alarms].sort((a, b) => b.cases.length - a.cases.length)[0];
 const asking = () => view.cases.find((c) => c.question);
 const unknown = () => view.cases.find((c) => c.serious && !c.medicine && !skipped.has(c.id));
 
@@ -79,6 +81,10 @@ function scene() {
   }
   if (alarm?.state === WAITING) {
     const n = alarm.cases.length;
+    if (alarm.level === "same maker") {
+      return { state: "alarm", title: "Another syrup from the same maker. One case is enough", text: `${alarm.maker} makes ${alarm.medicine} too. The agents learned that from the alarm the doctor confirmed.`,
+        act: viewer === DOCTOR ? [confirmIt, deskOf("Examine it at the desk"), button("See the whole replay", () => { seen.add(alarm.id); words(); }, "plain")] : [toDoctor] };
+    }
     if (alarm.passed) {
       return { state: "alarm", title: "Nobody has decided, so the alarm moves on by itself", text: `Day ${alarm.passed}: the state doctor is called too, and the shops put ${product(alarm)} aside until a doctor decides.`,
         act: viewer === DOCTOR ? [confirmIt, deskOf("Examine it at the desk")] : [toDoctor] };
@@ -101,7 +107,7 @@ function scene() {
       ? { state: "quiet", title: "This time one case was enough", text: `The doctor confirmed the pattern on day ${alarm.decided}, so the patient at ${name(last.hospital)} was matched at once.`, act: controls }
       : { state: "quiet", title: "Confirmed by the doctor. The letter is ready", text: "Every hospital's agents now know this pattern. The next single case will call a doctor.", act: viewer === DOCTOR ? [play, deskOf("Read the letter")] : controls };
   }
-  if (alarm) {
+  if (alarm && over(alarm)) {
     return { state: "quiet", title: "Turned down by the doctor", text: `${alarm.why ? `${alarm.why.replace(/[.\s]+$/, "")}. ` : ""}The watcher now waits for a third hospital before it calls again.`, act: controls };
   }
   const serious = view.cases.filter((c) => c.serious);
@@ -236,6 +242,7 @@ async function reply() {
 async function restart() {
   viewer = DOCTOR;
   skipped.clear();
+  seen.clear();
   refused.clear();
   changed = null;
   $("refusal").textContent = "";

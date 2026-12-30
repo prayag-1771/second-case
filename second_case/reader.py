@@ -12,6 +12,10 @@ import os
 import re
 from dataclasses import asdict, dataclass
 
+URINE = "urine|urin|peshab|pesab|susu|पेशाब|सुसु|मूत्र|यूरिन"
+LITTLE = "scanty?|low|poor|barely( any)?|(very )?little|negligible|minimal|decreased|reduced|kam|bahut kam"
+HINDI_LITTLE, HINDI_VERY = "कम|घट|ना के बराबर", "बहुत|काफी|लगभग"
+
 # The signs worth a second look. `yes` finds the sign, `no` finds a reason to drop it.
 SIGNS = {
     "kidney": {
@@ -19,11 +23,15 @@ SIGNS = {
         "ask": {"en": "Is the patient passing urine as usual? Is there vomiting?", "hi": "क्या मरीज़ को पेशाब ठीक से आ रहा है? उल्टी तो नहीं हो रही?"},
         "warn": {"en": "passes little or no urine, or is vomiting", "hi": "अगर उसे पेशाब कम आ रहा है या उल्टी हो रही है"},
         "test": "diethylene glycol and ethylene glycol",
-        "yes": r"anuri|oliguri|(no|nil|not passed|hardly any|without|less|reduced)\s+(any\s+)?(urine|urin)|urine (output )?(nil|none|stopped)"
-               r"|(peshab|pesab|susu|urine)\s+(\w+\s+){0,2}?(band|nahi|nahin|nhi|ruk)|(पेशाब|सुसु|मूत्र)\s*(\S+\s+){0,2}?(नहीं|बंद|रुक)"
+        "yes": rf"anuri|oliguri|\baki\b|acute (kidney|renal)|(no|nil|not passed|hardly any|without|less|{LITTLE})\s+(any\s+)?(amount of\s+)?({URINE})"
+               rf"|({URINE})\s*(output|o/?p)?\s*(is|has|now|very|almost|bahut|{HINDI_VERY})*\s*[:=]?\s*(nil\b|none|stopped|zero|{LITTLE}|drop|{HINDI_LITTLE})"
+               rf"|(peshab|pesab|susu|urine)\s+(\w+\s+){{0,2}}?(band|nahi|nahin|nhi|ruk)|(पेशाब|सुसु|मूत्र|यूरिन)\s*(\S+\s+){{0,2}}?(नहीं|बंद|रुक)"
+               r"|pass(ing|ed)\s+(only\s+)?(a few\s+)?(drops|<\s*\d+\s*ml)|(no|nil)\s+u/?op?\b|\buop\s*[:=]?\s*(nil|low|0)"
                r"|creatinine\s+(is\s+)?(rising|high|raised)|creat(inine)?\s*[:=]?\s*([2-9]|1\d)(\.\d+)?\b",
-        "no": r"passing urine (well|normally)|urine (output|o/p)?\s*(is\s+)?(ok|normal|adequate|good)|(improved|better|normal|thik|theek|ठीक)\s+(\w+\s+){0,2}(after|baad|बाद)\s+(ors|fluids|drip)"
-              r"|(after|baad)\s+(ors|fluids|drip)\s+(\w+\s+){0,2}(improved|better|passed|normal|thik|theek)|catheter blocked|known kidney|known ckd|on dialysis since",
+        "no": rf"passing urine (well|normally)|({URINE})\s*(output|o/?p)?\s*(is\s+)?(ok|okay|normal|adequate|good|fine|theek|thik|ठीक|सामान्य)|(improved|better|normal|thik|theek|ठीक)\s+(\w+\s+){{0,2}}(after|baad|बाद)\s+(ors|fluids|drip)"
+              r"|(after|baad)\s+(ors|fluids|drip)\s+(\w+\s+){0,2}(improved|better|passed|normal|thik|theek)|catheter (was\s+)?blocked|known kidney|known ckd|on dialysis since"
+              rf"|(no|denies( any)?|without)\s+({URINE}|urinary)\s+(problem|complaint|issue|symptom|trouble|concern)|(urin\w*|oliguria|anuria|peshab)\b[^.;]{{0,40}}\b(resolved|recovered|settled|as (usual|before|expected)|back to normal)"
+              r"|(known|regular|routine|chronic)\s+(\w+\s+)?dialysis|dialysis\s+(pt|patient)|now draining",
     },
     "vision": {
         "name": "sudden loss of sight",
