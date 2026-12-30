@@ -336,7 +336,7 @@ def test_the_doctor_checks_a_reading_before_anything_is_kept():
 
     web = TestClient(create_app())
     web.get("/api/state")
-    note = "Name: Rohan Demo, 4y M, ph 99999 00027. Dry nappies for two days, had a cough syrup, b no ZK 207."
+    note = "Name: Rohan Demo, 4y M, ph 99999 00027. His bed has stayed dry for two days, had a cough syrup, b no ZK 207."
     read = web.post("/api/read", json={"hospital": "civil", "note": note}).json()
     assert (read["sign"], read["medicine"], read["batch"], read["age"]) == ("", "", "ZK207", 4) and "Rohan" not in read["note"]
     before = web.get("/api/state?viewer_name=civil").json()

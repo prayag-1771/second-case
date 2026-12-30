@@ -16,6 +16,9 @@ URINE = "urine|urin|peshab|pesab|susu|पेशाब|सुसु|मूत्�
 LITTLE = "scanty?|low|poor|barely( any)?|(very )?little|negligible|minimal|decreased|reduced|kam|bahut kam"
 HINDI_LITTLE, HINDI_VERY = "कम|घट|ना के बराबर", "बहुत|काफी|लगभग"
 
+SIGHT = "vision|sight|eyesight|nazar|najar|roshni|drishti|नज़र|नजर|रोशनी|दृष्टि"
+GONE = "loss|lost|gone|gayi|gyi|gayab|chali|kho|khatam|band|zero|nil|गई|गयी|चली|खो|गायब|बंद|खत्म|ख़त्म"
+
 # The signs worth a second look. `yes` finds the sign, `no` finds a reason to drop it.
 SIGNS = {
     "kidney": {
@@ -27,7 +30,8 @@ SIGNS = {
                rf"|({URINE})\s*(output|o/?p)?\s*(is|has|now|very|almost|bahut|{HINDI_VERY})*\s*[:=]?\s*(nil\b|none|stopped|zero|{LITTLE}|drop|{HINDI_LITTLE})"
                rf"|(peshab|pesab|susu|urine)\s+(\w+\s+){{0,2}}?(band|nahi|nahin|nhi|ruk)|(पेशाब|सुसु|मूत्र|यूरिन)\s*(\S+\s+){{0,2}}?(नहीं|बंद|रुक)"
                r"|pass(ing|ed)\s+(only\s+)?(a few\s+)?(drops|<\s*\d+\s*ml)|(no|nil)\s+u/?op?\b|\buop\s*[:=]?\s*(nil|low|0)"
-               r"|creatinine\s+(is\s+)?(rising|high|raised)|creat(inine)?\s*[:=]?\s*([2-9]|1\d)(\.\d+)?\b",
+               r"|creatinine\s+(is\s+)?(rising|high|raised)|creat(inine)?\s*[:=]?\s*([2-9]|1\d)(\.\d+)?\b"
+               r"|(not|hardly|barely|rarely)\s+(been\s+)?wet(ting)?\b|(urine|urin|u/?o|output)\s*(is\s+)?(only\s+)?<\s*\d+\s*ml|wet (nappies|nappy|diapers?)\s+(have |has )?stopped|(no|nil|without)\s+(a\s+)?wet (nappies|nappy|diapers?)|(nappy|nappies|diapers?)\s+(is |are |has been |have been |still )?dry\b|dry (nappies|nappy|diapers?)|(nappy|diaper)\s+(\w+\s+){0,2}(sukha|sukhi|geela nahi|gila nahi)",
         "no": rf"passing urine (well|normally)|({URINE})\s*(output|o/?p)?\s*(is\s+)?(ok|okay|normal|adequate|good|fine|theek|thik|ठीक|सामान्य)|(improved|better|normal|thik|theek|ठीक)\s+(\w+\s+){{0,2}}(after|baad|बाद)\s+(ors|fluids|drip)"
               r"|(after|baad)\s+(ors|fluids|drip)\s+(\w+\s+){0,2}(improved|better|passed|normal|thik|theek)|catheter (was\s+)?blocked|known kidney|known ckd|on dialysis since"
               rf"|(no|denies( any)?|without)\s+({URINE}|urinary)\s+(problem|complaint|issue|symptom|trouble|concern)|(urin\w*|oliguria|anuria|peshab)\b[^.;]{{0,40}}\b(resolved|recovered|settled|as (usual|before|expected)|back to normal)"
@@ -38,8 +42,12 @@ SIGNS = {
         "ask": {"en": "Can the patient see as usual? Is there vomiting?", "hi": "क्या मरीज़ को साफ़ दिख रहा है? उल्टी तो नहीं हो रही?"},
         "warn": {"en": "cannot see clearly, or is vomiting", "hi": "अगर उसे साफ़ नहीं दिख रहा या उल्टी हो रही है"},
         "test": "methanol",
-        "yes": r"sudden (loss of (sight|vision)|blindness)|(cannot|can't|unable to) see since|(achanak|suddenly)\s+(\w+\s+){0,3}(dikhna band|dikhai nahi)|अचानक\s*(\S+\s+){0,3}(दिखना बंद|दिखाई नहीं)",
-        "no": r"cataract|injury to (the )?eye|known glaucoma",
+        "yes": rf"({SIGHT})\s+(\S+\s+){{0,3}}?({GONE})|(lost|loss of|losing|no)\s+(\w+\s+){{0,2}}?({SIGHT})|sudden(ly)?\s+(\S+\s+){{0,3}}?(blind|blur|dim|dark|{SIGHT})|({SIGHT})\s+(\S+\s+){{0,2}}?sudden"
+               r"|(went|gone|became|turned|completely|totally) blind|blindness|(no|absent|nil)\s+(light perception|perception of light)|(light perception|perception of light)\s+(is\s+)?(nahi|no|nil|absent|negative)|methanol (toxi|poison)"
+               r"|(cannot|can't|cant|can not|not able to|unable to|stopped) see(ing)?\b(?! (a |the )?(doctor|specialist))|(dikhna|dikhai dena|दिखना|दिखाई देना)\s*(\S+\s+){0,2}(band|बंद)|(kuch|kuchh|कुछ)\s*(bhi|भी)?\s*(nahi|nahin|नहीं)\s*(dikh|दिख)"
+               r"|(dikhai|dikh|दिखाई|दिख)\s+(hi\s+|ही\s+)?(nahi|nahin|नहीं)|andhera|अंधेरा|अँधेरा|(sab|everything)\s+(kuch\s+)?(black|dark|kala)|andha ho|अंधा हो",
+        "no": rf"cataract|motiyabind|मोतियाबिंद|injury to (the )?eye|known glaucoma|\bslow|gradual|dheere|धीरे|(over|for|since)\s+(the\s+)?(last\s+|past\s+)?(\d+|few|several|many)\s*(yrs?|years?|months?|mths?)|\d+\s*(saal|mahin\w*|yrs?|years|months|साल|महीन\S*)\s+(se|से)\b"
+              rf"|without (his |her |the )?(glasses|spectacles)|bina chash?m|बिना चश्म|(no|denies|without)\s+(any\s+)?(sudden\s+)?(loss of (vision|sight)|(vision|sight|visual) (loss|change|problem|complaint))|(colou?r|night)[\s-]*blind|({SIGHT})\s+(is\s+)?(back to )?(normal|ok|theek|thik|ठीक|6/6)",
     },
 }
 MEDICINES = ("Zukovin", "Tuvelix DX", "Brompira", "Febzano", "Kolvanta")
@@ -150,7 +158,8 @@ def read_note(note: str, model: Model | None = None) -> Facts:
     batch = re.sub(r"[^A-Z0-9]", "", str(said.get("batch") or "").upper())
     age = said.get("age") if isinstance(said.get("age"), int) and 0 <= said["age"] < 120 else None
     # The rules may veto a sign only the model saw: a harmless reason, or a normal creatinine.
-    dropped = any(re.search(s["no"], note.lower()) for s in SIGNS.values()) or re.search(r"creat(inine)?\s*[:=]?\s*[01](\.\d+)?\b", note.lower())
+    low = note.lower()
+    dropped = sign and (re.search(SIGNS[sign]["no"], low) or (sign == "kidney" and re.search(r"creat(inine)?\s*[:=]?\s*[01](\.\d+)?\b", low)))
     return Facts(
         sign=facts.sign or ("" if dropped else sign),
         medicine=facts.medicine or medicine,
