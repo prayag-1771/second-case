@@ -63,8 +63,8 @@ function bySize() {
 const bar = (name, value, share, className) => el("div", { className: `bar ${className}` }, el("span", {}, name), el("b", {}, value), el("i", { "--share": share }));
 
 function reading() {
-  const heads = ["Notes the rules had never seen", "Right", "Emergencies missed"];
-  return table(heads, [["Before", "36 of 50", "10 of 20"], ["Now", "44 of 50", "0 of 20"]].map((line, i) => row(heads, [el("th", { scope: "row" }, line[0]), ...line.slice(1)], i ? "ours" : "")));
+  const heads = ["Emergencies missed", "Before", "Now"];
+  return table(heads, [["Little urine after a syrup", "10 of 20", "0 of 20"], ["Sudden loss of sight, parents' own words", "9 of 14", "4 of 14"]].map((line) => row(heads, [el("th", { scope: "row" }, line[0]), ...line.slice(1)])));
 }
 
 /** What went wrong in complete invented districts, when we tried to make it go wrong. */
@@ -89,8 +89,8 @@ export function evidence() {
       el("h3", {}, "The larger the district, the more sharing helps"), el("table", {}, bySize())),
     el("div", { className: "panel" }, el("h3", {}, "The watcher reads 30 times less"), bar("With Meko's search", "292 tokens", 292 / 8635, "sharing"), bar("Reading every signal", "8,635 tokens", 1, "alone"),
       el("p", { className: "soft" }, "Per question, on a real Meko server that held 300 signals. All 200 results of 20 questions had the sign and medicine that was asked for. One search took about 0.17 seconds.")),
-    el("div", { className: "panel" }, el("h3", {}, "It misses no emergency in notes it has never seen"), el("table", {}, reading()),
-      el("p", { className: "soft" }, "50 notes in English, Hindi and both, worded by another language model and read by the rules alone. The six mistakes were harmless visits marked for a second look, and one false sign calls nobody.")),
+    el("div", { className: "panel" }, el("h3", {}, "It found 30 of 34 emergencies in notes it had never seen"), el("table", {}, reading()),
+      el("p", { className: "soft" }, "78 notes in English, Hindi and both, worded by another language model. The rules read them alone, without a language model. The doctor who wrote the note sees the reading first and can correct it.")),
     el("div", { className: "panel" }, el("h3", {}, `We attacked ${whole.districts} complete districts`), el("table", { className: "attacks" }, attacks()),
       el("p", { className: "soft" }, `${whole.notes.toLocaleString("en-IN")} notes went through the app's own agents, with an invented name and phone number in each.`)),
     el("div", { className: "panel" }, el("h3", {}, "The memory finds out what it does not know"), el("table", {}, learned()),

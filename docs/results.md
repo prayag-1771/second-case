@@ -6,7 +6,7 @@ Nothing here was tested on real patients. The simulations use assumed rates, whi
 |---|---|---|
 | `python research/rules.py` | Sharing against not sharing, 1,000 districts | under a minute |
 | `python eval/whole_system.py 100` | 100 complete districts under attack | under a minute |
-| `python eval/read_notes.py` | Reading doctors' notes | seconds without a model |
+| `python eval/read_notes.py` | Reading doctors' notes, seen and unseen | seconds without a model |
 | `python eval/search_quality.py` | Meko's search with 300 signals | needs a Meko server |
 | `python eval/real_run.py` | The 24 days on a Meko server of your own | about 15 seconds |
 | `python eval/cloud_run.py --learn` | The 24 days and the self-learning on Meko's cloud | about 2 minutes |
@@ -40,7 +40,7 @@ Batch numbers, which the app also compares, are left out here. That makes the co
 
 | | 100 districts |
 |---|---|
-| Notes read, calls to the memory | 36,847 and 145,555 |
+| Notes read, calls to the memory | 36,847 and 145,563 |
 | Names or phone numbers found outside their hospital, or left in a kept note | 0 and 0 |
 | Forged or changed signals that were counted | 0 of 1,016 |
 | Closed datapacks that an agent could open | 0 of 2,000 |
@@ -54,17 +54,16 @@ With only four hospitals, sharing hardly calls earlier, as in the table above. T
 
 ## Does it read doctors' notes?
 
-100 notes in English, Hindi and both, worded by another language model. We improved the reading rules on one half only. The other half shows what they are worth:
+Another language model wrote 156 notes in English, Hindi and both. We improved the reading rules on one half only. The other half, 78 notes, shows what they are worth:
 
-| 50 notes the rules had never seen | Before | Now |
+| Notes the rules had never seen | Emergencies missed before | Emergencies missed now |
 |---|---|---|
-| Emergencies missed | 10 of 20 | **0 of 20** |
-| Read right | 36 of 50 | 44 of 50 |
-| Medicine and batch right | 50 of 50 | 50 of 50 |
+| Little urine after a syrup, and ordinary visits (50 notes) | 10 of 20 | **0 of 20** |
+| Sudden loss of sight, parents' own words, and ordinary visits (28 notes) | 9 of 14 | **4 of 14** |
 
-The six mistakes were harmless visits marked for a second look. A false sign at one hospital calls nobody by itself, and the doctor who wrote the note sees the reading first.
+The rules read 68 of the 78 notes right. The ten mistakes are the four missed emergencies and six harmless visits marked for a second look. A false sign at one hospital calls nobody by itself, and the doctor who wrote the note sees the reading first and can correct it.
 
-A language model can help the rules. On 14 other notes, a small free model on a laptop raised the notes read right from 11 to 12.
+These numbers are for the rules alone, which is also how the public link works. A language model can be set up beside them, and either one can raise a sign.
 
 ## Meko
 

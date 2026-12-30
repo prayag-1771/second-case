@@ -62,7 +62,7 @@ Each hospital held one piece. Nobody saw the pattern, and hospitals cannot simpl
 |---|---|
 | How many patients fall ill before a doctor is called? | **4** with Second Case, **8** at a hospital alone (median of 1,000 simulated districts with 12 hospitals) |
 | How many false alarms? | **1.2 a year** in a district. Without the question "how many took it and are fine?" it would be 4.4 |
-| Does it miss emergencies in notes it has never seen? | **0 of 20**, in English, Hindi and both |
+| Does it miss emergencies in notes it has never seen? | Rules alone found **30 of 34**, in English, Hindi and both |
 | Can names or phone numbers get out? | **0 of 36,847** notes in 100 invented districts |
 | Can someone forge a signal, or open what is not theirs? | **0 of 1,016** forged signals counted, **0 of 2,000** closed datapacks opened |
 | Can a note give the agents orders? | **0 of 1,870** such notes were read differently |
