@@ -10,7 +10,7 @@
 </p>
 
 **One sick child looks like bad luck. Two, at two hospitals, after the same syrup, is an alarm.**<br>
-Second Case gives every hospital AI agents that share one governed memory, so the second case anywhere calls a doctor.<br>
+Every hospital gets AI agents that share one governed memory, so the second case calls a doctor.<br>
 The patients' notes never leave their hospital.
 
 </div>
@@ -124,21 +124,7 @@ python -m pytest tests
 
 ## How it is built
 
-```mermaid
-flowchart LR
-  subgraph H["Each hospital: its own datapack"]
-    N[Doctor's note<br>or hospital software] --> R[Note reader] --> M[Medicine checker]
-    R --> S[Signal sharer]
-    M --> S
-  end
-  S -- "anonymous, sealed signal" --> D[("District datapack<br>on Meko")]
-  D <--> W[Watcher]
-  W -- "how many took it and are fine?" --> S
-  W -- "second case" --> DR{{A doctor decides}}
-  DR -- "lesson, letter" --> D
-  D -- "trail" --> A[Auditor]
-  DR --> F[Families called] & P[Shops stop selling]
-```
+![Each hospital has its own datapack with a note reader, a medicine checker and a signal sharer. A sealed signal goes to the district datapack on Meko. A watcher compares it, asks every hospital how many took the medicine, and calls a doctor at the second case. The doctor's decision goes back to Meko as a lesson and starts the calls to families and shops. An auditor reads the trail](docs/architecture.webp)
 
 | Folder | What is in it |
 |---|---|
