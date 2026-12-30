@@ -1,69 +1,72 @@
-"""When is a doctor called about one bad medicine? The app's own rule against each hospital alone.
+"""When is a doctor called about one bad medicine, and how often for nothing?
 
-Uses the simulated districts of second_case.py. Every rate there is an assumption, and batch numbers,
-which the app also compares, are left out. Writes data/evidence.json, which the page draws.
+Compares the app's own rule with the same rule without the hospitals' counts of who took the medicine
+and stayed well, with a stricter rule, and with each hospital on its own. Uses the simulated districts
+of districts.py, where every rate is an assumption. Batch numbers, which the app also compares, are left
+out. Writes data/evidence.json, which the page draws. Takes about a minute.
 
     python research/rules.py
 """
-import contextlib
-import io
 import json
+import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
-with contextlib.redirect_stdout(io.StringIO()):
-    import second_case as district
+ROOT = Path(__file__).parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "research")]
+import districts  # noqa: E402
+from second_case.district import RARE, WINDOW, chance  # noqa: E402
 
-DISTRICTS, YEARS, DAYS, WINDOW = 400, 300, 45, 45
+DISTRICTS, YEARS, DAYS = 1000, 1000, 300
 SIZES = (4, 12, 40)
-# name: (hospitals needed, similar patients needed at one of them)
-RULES = {"shared2": (2, 1), "shared3": (3, 1), "alone2": (1, 2), "alone3": (1, 3)}
+# name: (hospitals needed, similar patients needed at one of them, whether chance is weighed at two hospitals)
+RULES = {"app": (2, 1, True), "shared2": (2, 1, False), "shared3": (3, 1, False), "alone2": (1, 2, False)}
 
 
-def calls(events, hospitals, alike):
+def calls(ill, took, hospitals, alike, weigh):
     """Every (day, medicine) a doctor is called about. One call keeps that medicine quiet for the window."""
     recent, made, quiet = [], [], {}
-    for day, hospital, medicine, _ in events:
+    for day, hospital, medicine, _ in ill:
         if medicine < 0:
             continue  # the note names no medicine
         recent = [r for r in recent if r[0] > day - WINDOW] + [(day, hospital, medicine)]
         at = [h for _, h, m in recent if m == medicine]
-        if len(set(at)) >= hospitals and max(map(at.count, set(at))) >= alike and quiet.get(medicine, -999) < day - WINDOW:
-            made.append((day, medicine))
-            quiet[medicine] = day
+        if len(set(at)) < hospitals or max(map(at.count, set(at))) < alike or quiet.get(medicine, -999) >= day - WINDOW:
+            continue
+        if weigh and len(set(at)) == 2 and chance(len(at), len(recent), int(took[medicine]), int(took.sum())) >= RARE:
+            continue
+        made.append((day, medicine))
+        quiet[medicine] = day
     return made
 
 
-def patients_by(rule, outbreaks):
-    """How many patients had fallen ill by the day of the first call about the right medicine."""
-    ill = []
-    for events, _, bad in outbreaks:
-        day = next((d for d, m in calls(events, *rule) if m == bad), None)
-        if day is not None:
-            ill.append(sum(1 for e in events if e[3] and e[0] <= day))
-    return ill
-
-
-def measure(hospitals, rules):
-    district.SITES = hospitals
-    outbreaks = [district.run(seed, True, DAYS) for seed in range(DISTRICTS)]
-    years = [district.run(10000 + seed, False, 365)[0] for seed in range(YEARS)]
-    found = {}
-    for name in rules:
-        ill = patients_by(RULES[name], outbreaks)
-        found[name] = {"called": len(ill), "median": int(np.median(ill)), "most": int(np.percentile(ill, 90)), "false": round(float(np.mean([len(calls(y, *RULES[name])) for y in years])), 1),
-                       "by": [sum(1 for i in ill if i <= n) for n in range(21)]}
+def measure(hospitals):
+    found, bad = {}, [districts.run(seed, True, DAYS, hospitals) for seed in range(DISTRICTS)]
+    quiet = [districts.run(10000 + seed, False, 365, hospitals) for seed in range(YEARS)]
+    took = [districts.taken(seed, share, hospitals, WINDOW) for seed, (_, share, _) in enumerate(bad + quiet)]
+    for name, rule in RULES.items():
+        by = []  # how many patients had fallen ill by the day of the first call about the right medicine
+        for (ill, _, culprit), t in zip(bad, took):
+            day = next((d for d, m in calls(ill, t, *rule) if m == culprit), None)
+            if day is not None:
+                by.append(sum(1 for e in ill if e[3] and e[0] <= day))
+        false = np.mean([len(calls(ill, t, *rule)) for (ill, _, _), t in zip(quiet, took[DISTRICTS:])])
+        found[name] = {"called": len(by), "median": int(np.median(by)), "most": int(np.ceil(np.percentile(by, 90))), "false": round(float(false), 1),
+                       "by": [sum(1 for i in by if i <= n) for n in range(21)]}
     return found
 
 
 def main():
-    result = {"districts": DISTRICTS, "years": YEARS, "hospitals": 12, "rules": measure(12, RULES)}
-    result["sizes"] = [{"hospitals": n, **{k: v["median"] for k, v in measure(n, ("shared2", "alone2")).items()}} for n in SIZES]
+    with ProcessPoolExecutor(3) as pool:
+        sizes = dict(zip(SIZES, pool.map(measure, SIZES)))
+    result = {"districts": DISTRICTS, "years": YEARS, "hospitals": 12, "rules": sizes[12]}
+    result["sizes"] = [{"hospitals": n, **{k: sizes[n][k]["median"] for k in ("app", "alone2")}, "false": sizes[n]["app"]["false"]} for n in SIZES]
     for name, r in result["rules"].items():
         print(f"{name:8s} called in {r['called']} of {DISTRICTS}, median patient {r['median']}, nine in ten by patient {r['most']}, false calls a year {r['false']}")
-    print("median patient by number of hospitals:", result["sizes"])
-    Path(__file__).parents[1].joinpath("data/evidence.json").write_text(json.dumps(result, separators=(",", ":")) + "\n", encoding="utf-8")
+    print("by number of hospitals:", result["sizes"])
+    (ROOT / "data/evidence.json").write_text(json.dumps(result, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

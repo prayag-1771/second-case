@@ -41,13 +41,27 @@ DELIVERIES = [
     ("Lake Medicos", "Lake Road", "City Wholesale", "Febzano", "FB410", 50, -15),
 ]
 
+# Every shop has a desk of its own, and what an invented shopkeeper counts there for practice.
+SHOPS = {"neem": "Neem Medical", "drug-house": "Devli Drug House", "station": "Station Chemist", "asha-pharmacy": "Asha Pharmacy", "lake": "Lake Medicos"}
+COUNTS = {"neem": {"shelf": 17, "back": 0}, "drug-house": {"shelf": 9, "back": 2}, "station": {"shelf": 20, "back": 0}, "asha-pharmacy": {"shelf": 5, "back": 1}}
+# Who makes which medicine, as the drug licence office lists it.
+MAKERS = {"Zukovin": "Telvane Pharma", "Kolvanta": "Telvane Pharma", "Tuvelix DX": "Nimbra Labs", "Brompira": "Nimbra Labs", "Febzano": "Kosmira Care"}
+# How many patients each hospital saw with each medicine in the 45 days before day 1. None of them was ill with it.
+TAKEN = {
+    "civil": {"Zukovin": 14, "Kolvanta": 11, "Tuvelix DX": 74, "Brompira": 38, "Febzano": 82},
+    "devli": {"Zukovin": 9, "Kolvanta": 7, "Tuvelix DX": 41, "Brompira": 23, "Febzano": 47},
+    "asha": {"Zukovin": 8, "Kolvanta": 6, "Tuvelix DX": 39, "Brompira": 31, "Febzano": 44},
+    "sanj": {"Zukovin": 10, "Kolvanta": 9, "Tuvelix DX": 58, "Brompira": 26, "Febzano": 63},
+}
+
 if __name__ == "__main__":
     district = {
         "about": "An invented district. No real person, hospital, shop or medicine.",
-        "last_day": 24, "hospitals": HOSPITALS,
+        "last_day": 24, "hospitals": HOSPITALS, "shops": SHOPS, "counts": COUNTS,
         "notes": [dict(zip(("day", "hospital", "note", "sign", "medicine", "batch"), n)) for n in NOTES],
         "answers": {str(k): v for k, v in ANSWERS.items()},
         "deliveries": [dict(zip(("shop", "area", "wholesaler", "medicine", "batch", "packs", "day"), d)) for d in DELIVERIES],
+        "makers": MAKERS, "taken": TAKEN,
     }
     path = Path(__file__).with_name("district.json")
     path.write_text(json.dumps(district, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")

@@ -32,7 +32,7 @@ if len(sys.argv) < 2:
     sys.exit('Say which version of Meko this is, as "meko --version" prints it.')
 
 meko, records = MekoCloud(key, url), Records()
-records.stock(DATA["deliveries"])
+records.stock(DATA)
 d = District(meko, records, DATA["hospitals"], replay="REAL")
 d.packs = Packs(meko, f"sc-real-{time.time_ns()}-")
 started = time.time()

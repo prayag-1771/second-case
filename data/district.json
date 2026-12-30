@@ -14,6 +14,24 @@
   "asha-pharmacy": "Asha Pharmacy",
   "lake": "Lake Medicos"
  },
+ "counts": {
+  "neem": {
+   "shelf": 17,
+   "back": 0
+  },
+  "drug-house": {
+   "shelf": 9,
+   "back": 2
+  },
+  "station": {
+   "shelf": 20,
+   "back": 0
+  },
+  "asha-pharmacy": {
+   "shelf": 5,
+   "back": 1
+  }
+ },
  "notes": [
   {
    "day": 1,
@@ -171,24 +189,6 @@
  "answers": {
   "8": "Maa bottle le aayi: Zukovin, batch ZK-207"
  },
- "counts": {
-  "neem": {
-   "shelf": 17,
-   "back": 0
-  },
-  "drug-house": {
-   "shelf": 9,
-   "back": 2
-  },
-  "station": {
-   "shelf": 20,
-   "back": 0
-  },
-  "asha-pharmacy": {
-   "shelf": 5,
-   "back": 1
-  }
- },
  "deliveries": [
   {
    "shop": "Neem Medical",
@@ -271,5 +271,42 @@
    "packs": 50,
    "day": -15
   }
- ]
+ ],
+ "makers": {
+  "Zukovin": "Telvane Pharma",
+  "Kolvanta": "Telvane Pharma",
+  "Tuvelix DX": "Nimbra Labs",
+  "Brompira": "Nimbra Labs",
+  "Febzano": "Kosmira Care"
+ },
+ "taken": {
+  "civil": {
+   "Zukovin": 14,
+   "Kolvanta": 11,
+   "Tuvelix DX": 74,
+   "Brompira": 38,
+   "Febzano": 82
+  },
+  "devli": {
+   "Zukovin": 9,
+   "Kolvanta": 7,
+   "Tuvelix DX": 41,
+   "Brompira": 23,
+   "Febzano": 47
+  },
+  "asha": {
+   "Zukovin": 8,
+   "Kolvanta": 6,
+   "Tuvelix DX": 39,
+   "Brompira": 31,
+   "Febzano": 44
+  },
+  "sanj": {
+   "Zukovin": 10,
+   "Kolvanta": 9,
+   "Tuvelix DX": 58,
+   "Brompira": 26,
+   "Febzano": 63
+  }
+ }
 }

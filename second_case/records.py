@@ -21,6 +21,8 @@ TABLES = (
         shop TEXT, area TEXT, wholesaler TEXT, medicine TEXT, batch TEXT, packs INTEGER, day INTEGER)""",
     """CREATE TABLE IF NOT EXISTS bottles (
         shop TEXT, medicine TEXT, batch TEXT, shelf INTEGER, back INTEGER, day INTEGER, replay TEXT, PRIMARY KEY (replay, shop, medicine, batch))""",
+    "CREATE TABLE IF NOT EXISTS makers (medicine TEXT PRIMARY KEY, maker TEXT)",
+    "CREATE TABLE IF NOT EXISTS taken (hospital TEXT, medicine TEXT, patients INTEGER, PRIMARY KEY (hospital, medicine))",
 )
 
 
@@ -67,14 +69,29 @@ class Records:
             WHERE s.replay = ? AND s.sign = ? AND s.day <= ? AND s.day > ? ORDER BY s.day, s.case_code""", (self.replay, self.replay, sign, day, day - days))
         return [Signal(*row) for row in rows]
 
-    def stock(self, rows: list[dict]) -> None:
-        """The wholesalers' delivery list. It is the same for every replay."""
+    def stock(self, data: dict) -> None:
+        """Lists that are the same for every replay: the wholesalers' deliveries, who makes which medicine,
+        and how many patients each hospital saw with each medicine before the first day."""
+        self._fill("deliveries", [tuple(r[k] for k in ("shop", "area", "wholesaler", "medicine", "batch", "packs", "day")) for r in data["deliveries"]])
+        self._fill("makers", list(data["makers"].items()))
+        self._fill("taken", [(h, m, n) for h, row in data["taken"].items() for m, n in row.items()])
+
+    def _fill(self, table: str, rows: list[tuple]) -> None:
         with self.lock:
-            if self.run("SELECT COUNT(*) FROM deliveries")[0][0] == len(rows):
+            if self.run(f"SELECT COUNT(*) FROM {table}")[0][0] == len(rows):
                 return
-            self.run("DELETE FROM deliveries")
-            for r in rows:
-                self.run("INSERT INTO deliveries VALUES (?,?,?,?,?,?,?)", (r["shop"], r["area"], r["wholesaler"], r["medicine"], r["batch"], r["packs"], r["day"]))
+            self.run(f"DELETE FROM {table}")
+            for row in rows:
+                self.run(f"INSERT INTO {table} VALUES ({','.join('?' * len(row))})", row)
+
+    def maker(self, medicine: str) -> tuple[str, list[str]]:
+        """Who makes this medicine, and what else the same maker sells."""
+        rows = self.run("SELECT maker, medicine FROM makers WHERE maker = (SELECT maker FROM makers WHERE medicine = ?) ORDER BY medicine", (medicine,))
+        return (rows[0][0], [m for _, m in rows if m != medicine]) if rows else ("", [])
+
+    def taken_at(self, hospital: str) -> dict[str, int]:
+        """How many patients this hospital saw with each medicine in the days before the replay."""
+        return dict(self.run("SELECT medicine, patients FROM taken WHERE hospital = ? ORDER BY medicine", (hospital,)))
 
     def count(self, shop: str, medicine: str, batch: str, shelf: int, back: int, day: int) -> None:
         """A shop's count of one batch. A new count takes the place of the old one."""

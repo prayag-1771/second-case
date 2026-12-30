@@ -19,7 +19,7 @@ DATA = json.loads((Path(__file__).parents[1] / "data/district.json").read_text(e
 
 def district(model=None):
     records = Records()
-    records.stock(DATA["deliveries"])
+    records.stock(DATA)
     return District(LocalMeko(), records, DATA["hospitals"], model)
 
 
@@ -138,6 +138,77 @@ def test_a_turned_down_alarm_needs_a_third_hospital():
     assert len(d.alarms) == 1
     d.admit("asha", "3y M, nil urine output, Zukovin batch ZK207", 11)
     assert d.alarms["A2"].state == "waiting for a doctor"
+
+
+def test_a_medicine_that_many_people_take_needs_a_third_hospital():
+    d = play(district(), until=3)
+    for hospital, day in (("civil", 4), ("devli", 6)):
+        d.admit(hospital, "4y M, nil urine output since yesterday. Febzano 5 ml", day)
+    assert not d.alarms                             # more than one patient in three takes Febzano
+    step = d.trail(d.desk("watcher").thread(DISTRICT, "watch-kidney-Febzano", ""))[-1]
+    assert step["metadata"]["level"] == "common medicine" and step["metadata"]["odds"]["took"] == 239
+    d.admit("sanj", "3y F, nil urine output since yesterday. Febzano 5 ml", 7)
+    assert d.alarms["A1"].level == "strong" and len(d.alarms["A1"].cases) == 3
+
+
+def test_the_doctor_reads_how_likely_chance_is():
+    d = play(district(), until=8)
+    odds = d.alarms["A1"].odds
+    assert (odds["took"], odds["patients"], odds["ill"], odds["others_ill"]) == (44, 646, 2, 1)
+    share = 44 / 646                                # two or all three of three patients
+    assert odds["chance"] == pytest.approx(3 * share**2 * (1 - share) + share**3, abs=1e-6)
+    d.decide("A1", "Dr. Demo", True)
+    assert "44 patients who took Zukovin, out of 646" in d.alarms["A1"].letter and "about once in 75 times" in d.alarms["A1"].letter
+
+
+def test_a_changed_count_is_not_added_up():
+    d = play(district(), until=7)
+    d.keys["asha"], real = b"another key", d.keys["asha"]
+    d._odds(d.desk("watcher"), d.desk("watcher").thread(DISTRICT, "x", ""), d.cases[next(iter(d.cases))].signal or signal("X", "civil"), [], [])
+    d.keys["asha"] = real                           # what was sealed with the wrong key no longer fits
+    odds = d._odds(d.desk("watcher"), d.desk("watcher").thread(DISTRICT, "x", ""), signal("X", "civil"), [signal("X", "civil")], [])
+    assert odds["patients"] == 645                  # each hospital counts once, with its newest genuine numbers
+
+
+def test_another_medicine_of_a_confirmed_maker_needs_one_case():
+    note = "9y F, nil urine output since last night. Kolvanta 5 ml"
+    d = play(district(), until=8)
+    d.admit("sanj", note, 9)
+    assert len(d.alarms) == 1                       # not confirmed yet, so one case is only the first of its kind
+    d = play(district(), until=8)
+    d.decide("A1", "Dr. Demo", True)
+    assert "It also makes Kolvanta" in d.alarms["A1"].letter
+    d.admit("sanj", note, 9)
+    assert (d.alarms["A2"].level, d.alarms["A2"].medicine, d.alarms["A2"].maker) == ("same maker", "Kolvanta", "Telvane Pharma")
+    d.admit("asha", "5y M, nil urine output. Brompira 5 ml", 10)
+    assert len(d.alarms) == 2                       # another maker
+
+
+def test_a_clean_test_ends_the_alarm_and_takes_back_the_lesson():
+    d = play(district(), until=8)
+    with pytest.raises(ValueError):
+        d.tested("A1", "Dr. Demo", False)           # nothing was confirmed, so nothing was sent to a laboratory
+    d.decide("A1", "Dr. Demo", True)
+    assert d.told("Zukovin", "ZK207") == "stop" and d.told("Zukovin", "ZK198") == "other batch"
+    alarm = d.tested("A1", "Dr. Demo", False)
+    assert alarm.state == "cleared by the laboratory" and d.told("Zukovin", "ZK207") == ""
+    with pytest.raises(ValueError):
+        d.tested("A1", "Dr. Demo", True)
+    d.admit("sanj", "2y M, nil urine output, took Kolvanta", 9)
+    d.records.clear()
+    d.meko.data["memories"] = []
+    d.admit("asha", "2y M, nil urine output, took Zukovin batch ZK207", 10)
+    assert list(d.alarms) == ["A1"]                 # one case is not enough any more, for either medicine
+
+
+def test_a_harmful_test_teaches_the_makers_other_medicines():
+    d = play(district(), until=8)
+    d.decide("A1", "Dr. Demo", True)
+    d.tested("A1", "Dr. Demo", True)
+    last = d.trail(d.alarms["A1"].thread)[-1]
+    assert last["metadata"]["level"] == "laboratory" and "also makes Kolvanta: test it too" in last["output"]
+    d.admit("asha", "2y M, nil urine output, took Zukovin batch ZK207", 10)
+    assert d.alarms["A1"].level == "known pattern" and len(d.alarms["A1"].cases) == 3
 
 
 def test_an_alarm_that_nobody_answers_moves_on_by_itself():
@@ -369,7 +440,7 @@ def test_a_bottle_from_another_batch_ends_the_calls_unless_the_patient_is_ill():
 def test_a_turned_down_alarm_calls_nobody():
     d = play(district(), until=8)
     d.decide("A1", "Dr. Demo", False, "Same food")
-    with pytest.raises(ValueError, match="turned this alarm down"):
+    with pytest.raises(ValueError, match="This alarm is over"):
         d.called(*next(iter(d.families)), "well")
 
 
@@ -418,6 +489,18 @@ def test_each_seat_sees_and_does_only_its_own_part():
     assert web.post("/api/alarms/A1/bottles?viewer_name=lake", json=count).status_code == 404
     assert web.post("/api/alarms/A1/bottles?viewer_name=neem", json=count).json()["alarms"][0]["shops"][0]["out"] == 31
     assert web.post("/api/read", json={"hospital": "neem", "note": "4y F, no urine"}).status_code == 403
+    # A phone without the visitor's cookie reads the code on the shop's notice.
+    phone, key = TestClient(web.app), shop["check"]
+    ask = lambda medicine, batch="": phone.get(f"/api/check/{key}?medicine={medicine}&batch={batch}")
+    assert ask("Zukovin", "zk 207").json()["told"] == "stop" and ask("Zukovin", "ZK198").json()["told"] == "other batch"
+    assert ask("Febzano").json()["told"] == "" and ask("Aspirin").status_code == 404
+    assert not re.search(r"civil|devli|asha|sanj|hospital", ask("Zukovin").text.lower())  # no hospital and no patient
+    assert phone.get("/api/check/wrong?medicine=Zukovin").status_code == 410
+    lab = "/api/alarms/A1/laboratory"
+    assert web.post(f"{lab}?viewer_name=neem", json={"harmful": True}).status_code == 403
+    assert web.post(f"{lab}?viewer_name=district", json={"harmful": False}).json()["alarms"][0]["state"] == "cleared by the laboratory"
+    assert web.post(f"{lab}?viewer_name=district", json={"harmful": True}).status_code == 409
+    assert ask("Zukovin", "ZK207").json()["told"] == ""
 
 
 def record(name):

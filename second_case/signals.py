@@ -63,6 +63,19 @@ class Count(Sealed):
         return f"Day {self.day}: hospital {self.hospital} found {self.found}, reached {self.reached}, ill {self.ill}, safe {self.safe}."
 
 
+@dataclass(frozen=True)
+class Taken(Sealed):
+    """How many patients a hospital saw with each medicine in the last weeks, ill or well. The watcher
+    needs it to tell a harmful medicine from one that nearly everybody takes."""
+    hospital: str
+    day: int
+    patients: dict[str, int]
+    seal: str = ""
+
+    def sentence(self) -> str:
+        return f"Day {self.day}: hospital {self.hospital} saw {sum(self.patients.values())} patients who took a medicine on the list: " + ", ".join(f"{m} {n}" for m, n in sorted(self.patients.items())) + "."
+
+
 def without_identity(note: str) -> str:
     """The note as the hospital's own memory keeps it: no name, phone or record number."""
     text = re.sub(r"(?i)\b(name|patient|pt name|naam|नाम)\s*[:\-]\s*[^,.;\n]+[,.;]?\s*", "", note)

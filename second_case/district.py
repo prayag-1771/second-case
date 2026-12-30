@@ -12,19 +12,24 @@ import secrets
 import threading
 from collections import Counter
 from dataclasses import dataclass, field, replace
+from math import comb
 
 from .access import DISTRICT, Desk, NotAllowed, Packs, notes_of
 from .fhir import read_record, settle
 from .meko import MekoError
 from .reader import SIGNS, Facts, Model, find_batch, find_medicine, names, read_note
 from .records import Records
-from .signals import Count, Signal, without_identity
+from .signals import Count, Signal, Taken, without_identity
 
 WINDOW = 45        # days in which cases count as similar
 CALL_AGAIN = 7     # days until the second call to a family whose child was still well
 PASS_ON = 1        # days an alarm waits for the district's doctor before the state's doctor is called too
-WAITING, CONFIRMED, TURNED_DOWN = "waiting for a doctor", "confirmed", "turned down"
-CALL, STRONG, KNOWN, ASK, FIRST = "second case", "strong", "known pattern", "ask", "first"
+RARE = 0.02        # two hospitals call a doctor only if chance would bring such cases together less often than this
+ENOUGH = 100       # patients the hospitals must have counted before chance can be worked out
+WAITING, CONFIRMED, TURNED_DOWN, CLEARED = "waiting for a doctor", "confirmed", "turned down", "cleared by the laboratory"
+OVER = (TURNED_DOWN, CLEARED)  # nobody has to act on these any more
+CALL, STRONG, KNOWN, SISTER, COMMON, ASK, FIRST = "second case", "strong", "known pattern", "same maker", "common medicine", "ask", "first"
+SAME_MAKER = " From the same maker: "  # in a lesson, before the maker's other medicines
 
 
 @dataclass
@@ -55,12 +60,18 @@ class Alarm:
     why: str = ""
     letter: str = ""
     letter_hash: str = ""
+    lesson: str = ""    # what the decision taught the district
     shops: list[dict] = field(default_factory=list)
     thread: str = ""
     guide: str = ""     # the passage of the guide that the search found
     searched: str | None = None  # the batch the hospitals last searched their old notes for
     counts: str = ""    # the conversation in which the hospitals send their counts
     reach: dict[str, Count] = field(default_factory=dict)  # each hospital's newest count
+    odds: dict = field(default_factory=dict)  # how many took it, and how likely the cases are by chance
+    maker: str = ""
+    sisters: list[str] = field(default_factory=list)  # the maker's other medicines
+    lab: str = ""       # what the laboratory found: "harmful" or "clean"
+    lab_day: int = 0
 
 
 @dataclass
@@ -81,7 +92,14 @@ class Family:
         return self.state in ("to call", "no answer") or (self.state == "well" and day >= self.again)
 
 
-def judge(new: Signal, others: list[Signal], confirmed: bool = False, turned_down: bool = False) -> tuple[str, list[Signal], list[dict]]:
+def chance(ill: int, all_ill: int, took: int, patients: int) -> float:
+    """How likely it is that `ill` or more of `all_ill` patients took one medicine if it has nothing to do
+    with their illness, when `took` of all `patients` take it."""
+    share = took / patients
+    return sum(comb(all_ill, k) * share**k * (1 - share)**(all_ill - k) for k in range(ill, all_ill + 1))
+
+
+def judge(new: Signal, others: list[Signal], confirmed: bool = False, turned_down: bool = False, sister: bool = False) -> tuple[str, list[Signal], list[dict]]:
     """Compare a new signal with the recent ones for the same sign.
 
     Returns the level, the cases that count and why each other one was left out.
@@ -104,6 +122,8 @@ def judge(new: Signal, others: list[Signal], confirmed: bool = False, turned_dow
         return (ASK if unknown else FIRST), counted, left_out
     if confirmed:
         return KNOWN, counted, left_out
+    if sister and not turned_down:
+        return SISTER, counted, left_out
     needed = 3 if turned_down else 2
     if len(hospitals) < needed:
         return FIRST, counted, left_out
@@ -267,16 +287,24 @@ class District:
             others = [s for s in pool.values() if s not in forged]
             lessons = [k.get("chunk_text", "") for k in found["results"].get("knowledge_base") or []]
             lessons = [t for t in lessons if t.startswith(("Confirmed:", "Turned down:")) and t.endswith(self.mark or ".")]
-            confirmed = any(t.startswith("Confirmed:") and new.medicine and new.medicine in t and (not new.batch or new.batch in t or "batch unknown" in t) for t in lessons)
+            confirmed, sister = self._learned(new, lessons)
             turned_down = any(a.state == TURNED_DOWN and a.medicine == new.medicine and a.sign == new.sign and new.day - a.day < WINDOW for a in self.alarms.values())
+            odds = {}
             if not new.genuine(self.keys.get(new.hospital)):
                 level, counted, left_out = "forged", [], []
             else:
-                level, counted, left_out = judge(new, others, confirmed, turned_down)
+                level, counted, left_out = judge(new, others, confirmed, turned_down, bool(sister))
+                if level in (CALL, STRONG):
+                    odds = self._odds(watcher, thread, new, counted, others)
+                    if len({s.hospital for s in counted}) == 2 and odds["chance"] >= RARE:
+                        level = COMMON
             left_out += [{"case": s.case, "hospital": s.hospital, "why": "seal does not match, so it was ignored"} for s in forged]
-            alarm = self._raise(new, level, counted) if level in (CALL, STRONG, KNOWN) else None
+            alarm = self._raise(new, level, counted) if level in (CALL, STRONG, KNOWN, SISTER) else None
             steps = [f"Search the shared memory: {asked}", "Count exact matches in the records", "Check each seal", "Compare sign, medicine, batch and hospital"]
+            if odds:
+                steps.append("Ask every hospital how many patients took this medicine and stayed well")
             if alarm:
+                alarm.odds = odds or alarm.odds
                 alarm.thread, alarm.guide = thread, alarm.guide or self._guide(watcher, thread, new.sign)
                 steps.append("Look up what helps in the shared guide")
             hospitals = len({s.hospital for s in counted})
@@ -286,20 +314,61 @@ class District:
                 CALL: f"Second case. {len(counted)} patients at {hospitals} hospitals took {new.medicine}. A doctor must check.",
                 STRONG: f"{len(counted)} patients at {hospitals} hospitals took {new.medicine}. A doctor must check now.",
                 KNOWN: f"One case is enough: doctors have already confirmed {new.medicine}. A doctor must check now.",
+                SISTER: f"One case is enough: {new.medicine} comes from the same maker as {sister}, which doctors have confirmed. A doctor must check now.",
+                COMMON: f"No alarm yet. {len(counted)} patients took {new.medicine}, but so do many who are well. One more hospital will call a doctor.",
                 "forged": "Ignored. The seal does not match the hospital it claims to come from.",
             }[level]
             watcher.write_turn(
                 DISTRICT, thread, f"New signal: {new.sentence()}", did,
                 {FIRST: "One patient can have many causes.", ASK: "Same sign, no medicine named at either hospital.",
-                 CALL: "The same sign after the same medicine at two hospitals that do not share notes is unlikely to be chance.",
+                 CALL: "The same sign after the same medicine at two hospitals that do not share notes. " + _said(odds),
+                 COMMON: "A medicine that many people take is also taken by those who fall ill for other reasons. " + _said(odds),
+                 SISTER: "In past poisonings, several syrups of one maker were contaminated at the same time.",
                  STRONG: "Three or more patients and at least two hospitals.", KNOWN: "The district's shared knowledge has a confirmed pattern for this medicine.",
                  "forged": "Only hospitals that hold a key can add to the count."}[level],
                 steps,
                 {"level": level, "case": new.case, "day": new.day, "counted": [s.case for s in counted], "left_out": left_out,
-                 "found_in_memory": remembered, "lessons": lessons[:3], "guide": alarm.guide[:900] if alarm else ""})
+                 "found_in_memory": remembered, "lessons": lessons[:3], "odds": odds, "guide": alarm.guide[:900] if alarm else ""})
             if alarm and alarm.searched != alarm.batch:
                 self._look_back(alarm)
             return alarm
+
+    def _learned(self, new: Signal, lessons: list[str]) -> tuple[bool, str]:
+        """What the shared lessons say about a new case: whether its medicine is confirmed, and which confirmed
+        medicine comes from the same maker. What a laboratory has cleared no longer counts."""
+        known, sister = False, ""
+        for text in lessons:
+            if not new.medicine or not text.startswith("Confirmed:"):
+                continue
+            about, _, same_maker = text.partition(SAME_MAKER)
+            alarm = next((a for a in self.alarms.values() if a.lesson and text.startswith(a.lesson)), None)
+            if alarm.state == CLEARED if alarm else any(t.startswith("Cleared:") and f"in {about.partition(' after ')[2].partition(',')[0]}" in t for t in lessons):
+                continue
+            if new.medicine in about:
+                known = known or not new.batch or new.batch in about or "batch unknown" in about
+            elif new.medicine in same_maker:
+                sister = about.partition(" after ")[2].partition(",")[0]
+        return known, sister
+
+    def _odds(self, watcher: Desk, thread: str, new: Signal, counted: list[Signal], others: list[Signal]) -> dict:
+        """Ask every hospital how many of its patients took each medicine, and work out how likely the cases
+        are if the medicine has nothing to do with them. Only sealed numbers leave a hospital."""
+        room = ""
+        for hospital in self.hospitals:
+            sharer = self.desk("signal_sharer", hospital)
+            room = room or sharer.thread(DISTRICT, "how-many-took-it", "How many patients took each medicine")
+            seen = Counter(self.records.taken_at(hospital)) + Counter(c.facts.medicine for c in self.cases.values() if c.hospital == hospital and c.facts.medicine)
+            told = Taken(hospital, new.day, dict(seen)).sealed(self.keys[hospital])
+            sharer.write_turn(DISTRICT, room, "How many patients took each medicine in the last weeks, ill or well?", told.sentence(),
+                              "Only numbers leave the hospital.", ["Count this hospital's own notes", "Seal the numbers"], told.asdict())
+        sent = watcher.call("conversation_get", DISTRICT, conversation_id=room, include_messages=True, owner="signal_sharer")["messages"]
+        newest = {t.hospital: t.patients for t in (Taken(**m["metadata"]) for m in sent) if t.genuine(self.keys.get(t.hospital))}
+        took, patients = sum(p.get(new.medicine, 0) for p in newest.values()), sum(sum(p.values()) for p in newest.values())
+        ill = len(counted)
+        named = 1 + sum(1 for s in others if s.medicine and s.case != new.case)
+        if patients < ENOUGH:  # too few to say how common the medicine is, so the cases stand on their own
+            return {"took": took, "patients": 0, "ill": ill, "others_ill": named - ill, "chance": 0.0}
+        return {"took": took, "patients": patients, "ill": ill, "others_ill": named - ill, "chance": round(chance(ill, named, took, patients), 6)}
 
     def _guide(self, watcher: Desk, thread: str, sign: str) -> str:
         """The passage of the shared guide that says what helps. Asked for on its own, because a
@@ -310,10 +379,11 @@ class District:
 
     def _raise(self, new: Signal, level: str, counted: list[Signal]) -> Alarm:
         batch = next((s.batch for s in counted if s.batch), "")
-        alarm = next((a for a in self.alarms.values() if a.sign == new.sign and a.medicine == new.medicine and a.state != TURNED_DOWN
+        alarm = next((a for a in self.alarms.values() if a.sign == new.sign and a.medicine == new.medicine and a.state not in OVER
                       and (not a.batch or not batch or a.batch == batch) and new.day - a.day < WINDOW), None)
         if alarm is None:
             alarm = Alarm(f"A{len(self.alarms) + 1}", new.sign, new.medicine, level, new.day, sorted(counted, key=lambda s: s.day), batch)
+            alarm.maker, alarm.sisters = self.records.maker(new.medicine)
             self.alarms[alarm.id] = alarm
         else:
             alarm.cases, alarm.batch = sorted(counted, key=lambda s: s.day), alarm.batch or batch
@@ -363,8 +433,8 @@ class District:
         """List a patient for a call if the note names the medicine and the patient is not ill."""
         given = case.facts.medicine == alarm.medicine or names(case.note, alarm.medicine)
         other = case.facts.medicine == alarm.medicine and case.facts.batch and alarm.batch and case.facts.batch != alarm.batch
-        listed = any(f.case == case.id and self.alarms[f.alarm].medicine == alarm.medicine and self.alarms[f.alarm].state != TURNED_DOWN for f in self.families.values())
-        if not given or other or listed or case.facts.sign or alarm.state == TURNED_DOWN or abs(self.packs.day - case.day) >= WINDOW:
+        listed = any(f.case == case.id and self.alarms[f.alarm].medicine == alarm.medicine and self.alarms[f.alarm].state not in OVER for f in self.families.values())
+        if not given or other or listed or case.facts.sign or alarm.state in OVER or abs(self.packs.day - case.day) >= WINDOW:
             return False
         self.families[alarm.id, case.id] = Family(alarm.id, case.id, case.hospital, self.packs.day)
         return True
@@ -373,8 +443,8 @@ class District:
         """The hospital called one family. `said` is "well", "ill" or "no answer"."""
         with self.lock:
             family, alarm, case, day = self.families[alarm_id, case_id], self.alarms[alarm_id], self.cases[case_id], self.packs.day
-            if alarm.state == TURNED_DOWN:
-                raise ValueError("The doctor turned this alarm down, so nobody needs a call")
+            if alarm.state in OVER:
+                raise ValueError("This alarm is over, so nobody needs a call")
             if not family.due(day):
                 raise ValueError(f"The second call is on day {family.again}" if family.state == "well" else "This family needs no more calls")
             if said != "no answer":
@@ -461,37 +531,82 @@ class District:
                 kept = watcher.call("artifact_put", DISTRICT, filename=f"hold-{alarm.medicine.replace(' ', '-').lower()}.md",
                                     content_base64=base64.b64encode(alarm.letter.encode()).decode(), content_type="text/markdown", conversation_id=alarm.thread)
                 alarm.letter_hash = kept.get("content_hash") or hashlib.sha256(alarm.letter.encode()).hexdigest()
-                lesson = f"Confirmed: {name} after {alarm.medicine}, {batch}. {len(alarm.cases)} patients at {len({s.hospital for s in alarm.cases})} hospitals by day {alarm.day}. One new case is enough to call a doctor."
+                hospitals = len({s.hospital for s in alarm.cases})
+                lesson = f"Confirmed: {name} after {alarm.medicine}, {batch}. {_many(len(alarm.cases), 'patient')} at {_many(hospitals, 'hospital')} by day {alarm.day}. One new case is enough to call a doctor."
+                if alarm.sisters:
+                    lesson += f"{SAME_MAKER}{', '.join(alarm.sisters)}."
             else:
                 alarm.state = TURNED_DOWN
                 lesson = f"Turned down: {name} after {alarm.medicine}, {batch}. Reason: {why or 'not given'}. Wait for a third hospital before calling again."
-            added = watcher.call("memory_add", DISTRICT, text=lesson + self.mark, conversation_id=alarm.thread, metadata={"alarm": alarm.id})
-            promoted = [r["id"] for r in added.get("results", [])]
-            if promoted:
-                # From one agent's memory to knowledge every hospital's agents can search.
-                watcher.call("memory_promote", DISTRICT, conversation_id=alarm.thread, memory_ids=promoted)
+            alarm.lesson = lesson
+            self._teach_all(watcher, alarm, lesson)
             watcher.write_turn(DISTRICT, alarm.thread, f"{doctor} decides alarm {alarm.id}", alarm.state.capitalize() + ("." if not why else f": {why}"),
                                "Only a doctor can decide. The decision becomes shared knowledge.", ["Record the decision", "Write the letter" if yes else "Raise the bar for this medicine", "Promote the lesson"],
                                {"level": "decision", "alarm": alarm.id, "lesson": lesson, "letter": alarm.letter_hash, "day": alarm.decided})
             return alarm
+
+    def _teach_all(self, watcher: Desk, alarm: Alarm, lesson: str) -> None:
+        """Turn one agent's memory into knowledge that every hospital's agents can search."""
+        added = watcher.call("memory_add", DISTRICT, text=lesson + self.mark, conversation_id=alarm.thread, metadata={"alarm": alarm.id})
+        promoted = [r["id"] for r in added.get("results", [])]
+        if promoted:
+            watcher.call("memory_promote", DISTRICT, conversation_id=alarm.thread, memory_ids=promoted)
+
+    def tested(self, alarm_id: str, doctor: str, harmful: bool) -> Alarm:
+        """The laboratory's answer about the bottles. A clean result ends the alarm and takes back what it
+        taught: one case is then no longer enough."""
+        with self.lock:
+            alarm = self.alarms[alarm_id]
+            if alarm.state != CONFIRMED or alarm.lab:
+                raise ValueError("The laboratory's answer belongs to a confirmed alarm, and it comes once")
+            alarm.lab, alarm.lab_day = "harmful" if harmful else "clean", self.packs.day
+            named, test = alarm.medicine + (f" batch {alarm.batch}" if alarm.batch else ""), SIGNS[alarm.sign]["test"]
+            if harmful:
+                lesson = f"Tested: {named} contained a harmful liquid. The laboratory looked for {test}." + (f" The maker, {alarm.maker}, also makes {', '.join(alarm.sisters)}: test it too." if alarm.sisters else "")
+            else:
+                alarm.state = CLEARED
+                lesson = f"Cleared: the laboratory found no {test} in {named}. The earlier lesson no longer counts."
+            watcher = self.desk("watcher")
+            self._teach_all(watcher, alarm, lesson)
+            watcher.write_turn(DISTRICT, alarm.thread, f"{doctor} enters the laboratory's answer for {named}", lesson,
+                               "A test of the bottle settles what the pattern could only suggest.", ["Record the answer", "Keep the alarm" if harmful else "End the alarm and take back the lesson", "Promote what was learned"],
+                               {"level": "laboratory", "alarm": alarm.id, "harmful": harmful, "lesson": lesson, "day": alarm.lab_day})
+            return alarm
+
+    def told(self, medicine: str, batch: str = "") -> str:
+        """What a family may be told about the bottle in their hand: "stop", "hold", "other batch" or "".
+        An empty answer means that no alarm is known here. It never means that a medicine is safe."""
+        best = ""
+        for a in self.alarms.values():
+            if a.medicine != medicine or a.state in OVER or not (a.state == CONFIRMED or a.passed):
+                continue
+            if batch and a.batch and batch != a.batch:
+                best = best or "other batch"
+            elif a.state == CONFIRMED:
+                return "stop"
+            else:
+                best = "hold"
+        return best
 
     def _letter(self, a: Alarm) -> str:
         shops = "\n".join(f"- {s['shop']}, {s['area']}: {s['packs']} bottles from {s['wholesaler']}" for s in a.shops) or "- Not known"
         rows = "\n".join(f"- Day {s.day}, {self.hospitals.get(s.hospital, s.hospital)}: patient {s.age_band}, {SIGNS[s.sign]['name']}" + (f", batch {s.batch}" if s.batch else "") for s in a.cases)
         found = sum(c.found for c in a.reach.values())
         others = f"\n{found} more {'patient was' if found == 1 else 'patients were'} given it and {'was' if found == 1 else 'were'} not ill then. The hospitals are calling {'the family' if found == 1 else 'the families'}.\n" if found else ""
+        odds = f"\nIn the last weeks the hospitals saw {a.odds['took']} patients who took {a.medicine}, out of {a.odds['patients']} who took any medicine on their lists. {_said(a.odds)}\n" if a.odds.get("patients") else ""
+        maker = f"\n{a.maker} makes {a.medicine}. It also makes {', '.join(a.sisters)}. Please test that too.\n" if a.sisters else ""
         return f"""To the Drugs Control Officer
 
 Subject: Please hold the sale of {a.medicine}{f' batch {a.batch}' if a.batch else ''} until it is tested
 
-{len(a.cases)} patients at {len({s.hospital for s in a.cases})} hospitals had {SIGNS[a.sign]['name']} after taking {a.medicine}:
+{_many(len(a.cases), 'patient')} at {_many(len({s.hospital for s in a.cases}), 'hospital')} had {SIGNS[a.sign]['name']} after taking {a.medicine}:
 {rows}
-{others}
+{odds}{others}
 Shops that were sent this medicine{f', and were asked on day {a.passed} to put it aside' if a.passed else ''}:
 {shops}
 
 Please collect samples from these shops, test them for {SIGNS[a.sign]['test']}, and stop the sale until the result is known.
-
+{maker}
 This is an early warning, not proof. {a.decided_by} checked the cases before this letter was written. It contains no patient's name.
 """
 
@@ -513,6 +628,25 @@ This is an early warning, not proof. {a.decided_by} checked the cases before thi
         except NotAllowed as no:
             return str(no)
         return ""
+
+
+def _many(n: int, thing: str) -> str:
+    return f"{n} {thing}" + ("" if n == 1 else "s")
+
+
+def _said(odds: dict) -> str:
+    """The odds in words a doctor can weigh."""
+    if not odds.get("patients"):
+        return "No hospital could say how many took it and stayed well."
+    if odds["chance"] >= RARE:
+        return f"If the medicine had nothing to do with it, this would still happen about {max(1, round(odds['chance'] * 100))} times in 100."
+    return f"If the medicine had nothing to do with it, this would happen about once in {_round(1 / odds['chance'])} times."
+
+
+def _round(n: float) -> int:
+    """Two figures are enough: 1 in 74, 1 in 1,200."""
+    step = 10 ** max(0, len(str(int(n))) - 2)
+    return int(round(n / step) * step)
 
 
 def alone(signals: list[Signal]) -> int | None:

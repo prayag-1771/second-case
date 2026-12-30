@@ -27,7 +27,7 @@ pytestmark = pytest.mark.skipif(not KEY or URL == CLOUD_URL, reason="needs a sel
 @pytest.fixture(scope="module")
 def district():
     records = Records()
-    records.stock(DATA["deliveries"])
+    records.stock(DATA)
     d = District(MekoCloud(KEY, URL), records, DATA["hospitals"], replay="TEST")
     d.packs = Packs(d.meko, f"sc-test-{time.time_ns()}-")
     yield d
