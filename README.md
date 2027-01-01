@@ -4,6 +4,7 @@
 
 <p>
 <a href="https://second-case.vercel.app"><img src="https://img.shields.io/badge/Try_it_live-1b4a3a?style=for-the-badge" alt="Try it live"></a>
+<a href="https://youtu.be/AhHo0ekg40Y"><img src="https://img.shields.io/badge/Watch_the_film-b5352a?style=for-the-badge" alt="Watch the film, 2:41"></a>
 <a href="docs/second-case-presentation.pdf"><img src="https://img.shields.io/badge/Presentation-2c8a64?style=for-the-badge" alt="Presentation"></a>
 <a href="docs/how-it-uses-meko.md"><img src="https://img.shields.io/badge/How_it_uses_Meko-566a5e?style=for-the-badge" alt="How it uses Meko"></a>
 <a href="docs/results.md"><img src="https://img.shields.io/badge/What_we_measured-b5352a?style=for-the-badge" alt="What we measured"></a>
